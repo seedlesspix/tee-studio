@@ -3,8 +3,10 @@
 // every path was fill="#030303", replaced by currentColor on the <svg> so the logo takes the surrounding
 // text color. Size it with a height class (width follows the 151×126 viewBox) and color it with text-*.
 // Shown beside the `app.name` wordmark (BrandMark) in the designer header, the order page and the admin login.
-export default function BrandLogo({ className = 'h-9 w-auto', title = 'T-Shirt Deli' }: { className?: string; title?: string }) {
-  return (
+// (Only the <path> lines are generated; the wrapper below is hand-edited.) With `href` the badge is a plain link to
+// the store home — same tab, like any site logo (Denise, 2026-11-30); the admin login passes none.
+export default function BrandLogo({ className = 'h-12 w-auto', title = 'T-Shirt Deli', href }: { className?: string; title?: string; href?: string }) {
+  const svg = (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 151.07 126.41" className={className} role="img" aria-label={title} fill="currentColor">
       <path d="M42.28,104.93c-.31-.04-.63.19-.97.69-.34.51-.64,1.17-.89,1.99-.18.59-.3,1.11-.36,1.56-.06.45-.06.8,0,1.05.07.24.19.37.37.37.27,0,.57-.29.9-.89.33-.59.64-1.3.91-2.12h0c.09-.28.15-.46.18-.57.1-.34.17-.65.21-.94.04-.29.03-.55-.02-.77-.06-.22-.17-.34-.34-.37" />
       <path d="M76.14,107.79c.36-.4.61-.88.76-1.43.1-.36.14-.69.12-.99-.02-.3-.1-.45-.24-.45-.2,0-.47.26-.79.77-.32.51-.57,1.15-.75,1.91-.07.29-.12.57-.15.82.34-.02.68-.24,1.04-.64" />
@@ -18,4 +20,6 @@ export default function BrandLogo({ className = 'h-9 w-auto', title = 'T-Shirt D
       <path d="M96.44,41.89c.24-.34.35-.78.35-1.33v-6.12c0-.55-.12-.99-.35-1.32-.23-.34-.59-.5-1.08-.5h-1.64v9.78h1.64c.48,0,.84-.17,1.07-.51" />
     </svg>
   )
+  if (!href) return svg
+  return <a href={href} title={`${title} — back to the store`} className="inline-flex shrink-0 hover:opacity-80 transition-opacity">{svg}</a>
 }

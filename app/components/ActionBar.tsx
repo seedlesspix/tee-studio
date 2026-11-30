@@ -4,6 +4,7 @@ import { CustomerAuthButton } from './CustomerAuthButton'
 import SaveDesignControl from './SaveDesignControl'
 import BrandMark from './BrandMark'
 import BrandLogo from './BrandLogo'
+import { STORE_HOME_URL } from '../lib/brand'
 import { useT } from './StringsProvider'
 
 // ActionBar — the designer's top action bar.
@@ -75,7 +76,7 @@ export default function ActionBar({
       {/* Desktop wordmark + centered title (hidden on mobile). Equal-width flex-1
           sides keep the title centered on desktop, exactly as before. */}
       <div className="hidden lg:flex flex-1 min-w-0 items-center gap-3 text-gray-900">
-        <BrandLogo className="h-9 w-auto shrink-0" />
+        <BrandLogo className="h-12 w-auto shrink-0" href={STORE_HOME_URL} />
         <span className="font-black text-xl tracking-widest"><BrandMark /></span>
       </div>
       <div className="hidden lg:block text-sm text-gray-800 truncate max-w-xs text-center px-4">{productTitle}</div>

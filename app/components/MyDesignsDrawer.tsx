@@ -104,7 +104,7 @@ export default function MyDesignsDrawer({
                     title={`${t('designer.designs.open', 'Open')} "${label(d)}"`}
                     className="block w-full text-left"
                   >
-                    <div className="relative aspect-square bg-cream flex items-center justify-center p-2">
+                    <div className="relative aspect-square bg-gray-50 flex items-center justify-center p-2">
                       {d.thumbnailUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={d.thumbnailUrl} alt={label(d)} className="max-w-full max-h-full object-contain" />

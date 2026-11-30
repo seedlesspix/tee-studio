@@ -609,7 +609,7 @@ export default function OrdersAdmin() {
                         {row.canvas_png_front && (
                           <div>
                             <p className="text-xs font-mono text-gray-600 mb-2">FRONT PREVIEW</p>
-                            <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
+                            <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
                               <img src={row.canvas_png_front} alt="Front" className="w-full object-contain max-h-64" />
                             </div>
                           </div>
@@ -617,7 +617,7 @@ export default function OrdersAdmin() {
                         {row.canvas_png_back && (
                           <div>
                             <p className="text-xs font-mono text-gray-600 mb-2">BACK PREVIEW</p>
-                            <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
+                            <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
                               <img src={row.canvas_png_back} alt="Back" className="w-full object-contain max-h-64" />
                             </div>
                           </div>
@@ -631,7 +631,7 @@ export default function OrdersAdmin() {
                             return png ? (
                               <div key={z}>
                                 <p className="text-xs font-mono text-gray-600 mb-2">{zoneLabel(z).toUpperCase()} PREVIEW</p>
-                                <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
+                                <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
                                   <img src={png} alt={zoneLabel(z)} className="w-full object-contain max-h-64" />
                                 </div>
                               </div>

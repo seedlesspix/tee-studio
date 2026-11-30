@@ -6,6 +6,7 @@ import { type RosterEntry, rosterShirtCount } from '@/app/lib/namesNumbers'
 import Stepper from '@/app/components/Stepper'
 import BrandMark from '@/app/components/BrandMark'
 import BrandLogo from '@/app/components/BrandLogo'
+import { STORE_HOME_URL } from '@/app/lib/brand'
 import { useT } from '@/app/components/StringsProvider'
 import Spinner from '@/app/components/Spinner'
 import { format } from '@/app/lib/uiStrings'
@@ -281,7 +282,7 @@ function OrderPage() {
       {/* Header */}
       <header className="flex items-center justify-between px-6 h-14 bg-white border-b border-gray-200">
         <div className="flex items-center gap-3 text-gray-900">
-          <BrandLogo className="h-9 w-auto shrink-0" />
+          <BrandLogo className="h-12 w-auto shrink-0" href={STORE_HOME_URL} />
           <span className="font-black text-xl tracking-widest"><BrandMark /></span>
         </div>
         <div className="w-32" />
@@ -318,7 +319,7 @@ function OrderPage() {
             return (
               <div className={sides.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'max-w-sm mx-auto'}>
                 {sides.map(s => (
-                  <div key={s.key} className="bg-cream border border-gray-200 rounded-xl overflow-hidden">
+                  <div key={s.key} className="bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
                     <p className="text-xs font-mono text-gray-900 px-3 pt-3">{s.display}</p>
                     {s.blank ? (
                       <div className="flex aspect-square items-center justify-center px-4 text-center text-sm font-mono text-gray-500">

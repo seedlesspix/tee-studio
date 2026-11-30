@@ -14,12 +14,11 @@
 
 /* Brand tokens (T-Shirt Deli, from the website team 2026-11-30). Mirrored in app/lib/brand.ts for
    canvas / inline-style / SVG-attribute code — change both together. `brand` is the ONE action red
-   (locked red-vocabulary rule), `brand-dark` its hover shade, `cream` the store theme page background:
-   the preview composite and the order-page tiles sit on it so cart/order thumbnails blend with the store. */
+   (locked red-vocabulary rule), `brand-dark` its hover shade. (The store theme's cream #f2ebdd was a token
+   for one day — reverted: previews are transparent and sit on each surface's own background.) */
 @theme {
   --color-brand: #b7332b;
   --color-brand-dark: #9c2b25;
-  --color-cream: #f2ebdd;
 }
 
 @media (prefers-color-scheme: dark) {

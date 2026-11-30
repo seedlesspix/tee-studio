@@ -253,7 +253,7 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
 - **Designer / main app**: dark UI palette (`#0d0d0d`, `#1e1e1e`, `#2a2a2a` surfaces)
 - **Admin + admin-login**: light UI palette (white surfaces, gray-100/200/300, black text)
 - Accent: **`brand` = `#b7332b`** (T-Shirt Deli red from the website team, 2026-11-30; was `#dd3333`) — primary
-  buttons everywhere are `bg-brand text-white hover:bg-brand-dark`. The tokens (`brand`, `brand-dark`, `cream`)
+  buttons everywhere are `bg-brand text-white hover:bg-brand-dark`. The tokens (`brand`, `brand-dark`)
   are defined ONCE in `app/globals.css` `@theme` and mirrored in `app/lib/brand.ts` for canvas / inline-style /
   SVG-attribute code — change both together; never type a red hex in a class again. Tailwind's `red-*` stays
   for ERROR text and destructive controls (semantic, not brand).
@@ -269,16 +269,24 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   new designer UI.
 - **Branding batch (SHIPPED 2026-11-30).** (1) **Logo**: `app/components/BrandLogo.tsx` is GENERATED from the
   pristine `public/brand/tshirt-deli-logo.svg` (10 paths, `fill` → `currentColor`, so it takes the surrounding
-  text color); it sits beside the `app.name` wordmark (`BrandMark`) in the desktop designer header, the order-page
-  header and the admin login — not the mobile header (no brand there today) and not the admin header (one line if
-  wanted). (2) **Transparent mockups**: Denise re-exported the mockup library with transparent backgrounds
-  (rolling in through Templates → Mockups re-import from 2026-11-30). The designer stage shows the garment on its
-  light-grey working surface — **KEPT GREY on purpose** (neutral for judging garment colors; don't make it
-  cream). The preview composite (`exportCanvasPNG`) now paints **`BRAND_CREAM` #f2ebdd** (the store theme's page
-  background) behind everything, and that composite IS the cart thumbnail (Shopify product media), the order-page
-  preview, My Designs and the admin order tiles — all of which sit on `bg-cream` tiles so image and tile read as
-  one surface. Previews composited BEFORE this change keep their white background until the design is re-saved.
-  The Supabase WebP display transform keeps alpha (verified). (3) **Framing**: the admin's ⚠ badges only catch an
+  text color); it sits beside the `app.name` wordmark (`BrandMark`) at **48 px** in the desktop designer header and
+  the order-page header (the largest the 56 px header holds; a taller header was offered as options C/D) and at 40 px
+  on the admin login — not the mobile header (no brand there today) and not the admin header (one line if wanted).
+  In the designer and order headers the badge is a **link to the store home** (`STORE_HOME_URL` in `app/lib/brand.ts`,
+  same tab, Denise's original ask); the admin login's is not. **Known gap:** the sessionStorage auto-draft restores
+  only on a RELOAD (`shouldRestore` → `isReload`), so a customer who clicks the logo mid-design and comes Back finds
+  an empty designer unless bfcache kept the page — a "leave page?" prompt when there is unsaved work is the fix if it
+  bites (not built). (2) **Transparent mockups**: Denise re-exported the mockup library with transparent backgrounds
+  (Templates → Mockups re-import, 2026-11-30). The designer stage shows the garment on its light-grey working
+  surface — **KEPT GREY on purpose** (neutral for judging garment colors). The preview composite (`exportCanvasPNG`)
+  is **TRANSPARENT** too (no background fill): Shopify's CDN keeps PNG alpha for product media at every size a theme
+  asks for — verified on this store's own product images (original, `?width=100`, the `_100x100` suffix and the
+  auto-WebP variant) — so the cart / checkout / email thumbnail shows the garment on the theme's own background,
+  and the order page + My Designs (light grey) and admin (white) tiles show it on theirs. A cream fill (`#f2ebdd`,
+  the theme's page color) was shipped for a few hours on 2026-11-30 and **reverted by Denise** ("product images on
+  cream look odd") — don't bring it back; previews composited while it was live keep it until the design is
+  re-saved. JPEG mockups (Dad Hats) still carry their own baked background. The Supabase WebP display transform
+  keeps alpha (verified). (3) **Framing**: the admin's ⚠ badges only catch an
   ASPECT change, so a re-export that moved the garment at the same size is invisible to them — the check is a
   sweep of every mockup file (garment alpha bounding box vs each zone's print areas, 20 px tolerance; scratchpad
   `framing-all.mjs` on 2026-11-30, may be cleared — ~15 min for 275 files). Re-run it after any bulk re-export.

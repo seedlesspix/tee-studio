@@ -73,7 +73,6 @@ import PrintSizePreview, { type PrintPreviewData } from './PrintSizePreview'
 import { useCustomerSession } from '../hooks/useCustomerSession'
 import { useAdminSession } from '../hooks/useAdminSession'
 import { knockoutColorGlobal, knockoutWhiteFromEdges, elementToImageData, imageDataToPngDataUrl, sampleColorAt, cropToDataUrl } from '../lib/imageEdit'
-import { BRAND_CREAM } from '../lib/brand'
 
 // Uploads a File/Blob/data-URI to Cloudinary (unsigned preset) and returns the
 // hosted image URL + metadata, or null if Cloudinary isn't configured or the
@@ -4626,12 +4625,12 @@ export default function DesignerCanvas({
         composite.width = 680
         composite.height = 850
         const ctx = composite.getContext('2d')!
-        // Store-theme cream behind everything (2026-11-30): the mockups now have TRANSPARENT backgrounds, so this
-        // fill IS the background of every preview — the cart thumbnail (Shopify product media), the order page,
-        // My Designs, admin. Cream = the store's page color, so the cart reads as one surface. It was white, which
-        // never showed while the old mockups carried their own baked background.
-        ctx.fillStyle = BRAND_CREAM
-        ctx.fillRect(0, 0, 680, 850)
+        // NO background fill (Denise, 2026-11-30): the mockups are transparent PNGs, so the composite stays transparent
+        // and every surface shows it on its own background — Shopify's cart / checkout / email thumbnails (the CDN keeps
+        // PNG alpha at every size, verified on this store's own product images: original, ?width=100, _100x100, WebP),
+        // the order page and My Designs tiles (light grey), admin (white). A white fill was never visible while the old
+        // mockups carried a baked background; a cream fill was tried for the theme cutover and reverted the same day
+        // ("product images on cream look odd"). JPEG mockups (Dad Hats) still show their own baked background.
         // The (per-side) shirt image: direct CORS load, proxy fallback, then the stage <img> as a last resort.
         if (shirtSrc && !shirtSrc.startsWith('data:')) {
           const img = await loadCompositeImage(shirtSrc)
