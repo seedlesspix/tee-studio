@@ -454,6 +454,13 @@ trusting a read, ask "what does this surface refuse to show me?"
   inches — the low-res math; nothing shown for legacy metafield products). D-19: when `reWrapText` breaks a line
   the customer didn't type, the panels show "Wrapped to N lines to fit…" (`wrapNoteFor`: rendered lines vs
   typed paragraphs). Both cues ride `refreshLowRes` (selection) plus an effect declared after the push effects.
+- **Pre-launch review — PARKED with repro evidence (2026-11-30).** D-22 "curved text loses italic / spills
+  outside its box": italic is carried through bake, save, restore, re-fit and the cut file; a probe rendered
+  210 curved bakes (all 35 bundled fonts × italic on/off × curve 40/90/140 at 64 px, density 2) and found
+  **no ink on any bitmap edge** (the only way a bake can "spill" its own box, which IS the crop). Not
+  reproduced; needs the reviewer's screenshot (font, curve, garment) to go further. D-52 "picker ✕ took two
+  clicks": one ✕ closes the deep-link picker in Chromium, WebKit desktop and WebKit phone (Playwright,
+  2026-11-30); not reproduced; needs the device/browser. Both re-open on evidence.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
