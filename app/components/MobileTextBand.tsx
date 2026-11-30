@@ -1,5 +1,6 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import FontPreview from './FontPreview'
 import { AlignLeft, AlignCenter, AlignRight, AlignJustify, MoveHorizontal, MoveVertical } from 'lucide-react'
 import MobileAlignRow from './MobileAlignRow'
 import ClampedNumberInput from './ClampedNumberInput'
@@ -50,6 +51,7 @@ export default function MobileTextBand({
 
   const [sub, setSub] = useState<SubTool>('type')
   const [fontQuery, setFontQuery] = useState('')
+  const fontRowRef = useRef<HTMLDivElement>(null) // scroll root for the lazy font previews (D-2)
   const [fontCat, setFontCat] = useState('All')
 
   const OTHER = 'Other'
@@ -142,8 +144,9 @@ export default function MobileTextBand({
                 className={`${hasCategories ? 'w-28' : 'flex-1'} min-w-0 shrink-0 rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-900 outline-none focus:border-gray-500`}
               />
             </div>
-            {/* ONE horizontal row of live font previews */}
-            <div className="flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-1">
+            {/* ONE horizontal row of live font previews — each chip takes its font only once scrolled into view
+                (FontPreview), so the band fetches the visible handful, not every font (D-2). */}
+            <div ref={fontRowRef} className="flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-1">
               {fontList.map(f => (
                 <button
                   key={f.value}
@@ -153,12 +156,12 @@ export default function MobileTextBand({
                     selectedFont === f.value ? 'border-gray-900 bg-white shadow-sm' : 'border-gray-200 bg-white shadow-sm'
                   }`}
                 >
-                  <span
-                    style={{ fontFamily: f.value, fontSize: 22, lineHeight: 1.1, color: '#161616' }}
+                  <FontPreview inline family={f.value} root={fontRowRef}
+                    style={{ fontSize: 22, lineHeight: 1.1, color: '#161616' }}
                     className="max-w-full truncate"
                   >
                     {sample}
-                  </span>
+                  </FontPreview>
                   <span className="max-w-full truncate font-mono text-[9px] text-gray-500">{f.label}</span>
                 </button>
               ))}

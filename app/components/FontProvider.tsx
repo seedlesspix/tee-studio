@@ -34,12 +34,17 @@ export default function FontProvider() {
           // Idempotent: skip a family already registered (re-mount / HMR / duplicate rows).
           if (Array.from(document.fonts).some(f => f.family === family)) continue
           try {
-            // display:swap → show a fallback immediately and swap when the file loads (never invisible
-            // text), matching the Google <link>'s display=swap behavior.
+            // REGISTER only — never load here. An unloaded FontFace in document.fonts loads itself the first
+            // time text uses the family (a picker row scrolling into view, a text object taking the font),
+            // exactly like an @font-face rule; canvas text that needs a font awaits it explicitly
+            // (ensureFontLoaded / remeasureTextObjects in DesignerCanvas). The old eager face.load() pulled all
+            // ~35 files (1.7 MB) on every designer open — 74% of first-load bytes, ~6 s to interactive
+            // (pre-launch review D-2, measured 2026-11-30). display:swap → fallback first, swap when loaded.
             const face = new FontFace(family, `url("${row.file_url}")`, { display: 'swap' })
-            face.load()
-              .then(loaded => { if (!cancelled) document.fonts.add(loaded) })
-              .catch(() => { /* a bad/unreachable file just doesn't register — the picker still lists it */ })
+            document.fonts.add(face)
+            // A file the browser's sanitizer rejects (the Univers/Exotic case, D-12) used to fail silently —
+            // log it so a broken font is visible in the console the moment it is first used.
+            face.loaded.catch((e: unknown) => console.warn(`[fonts] "${family}" failed to load:`, e))
           } catch { /* FontFace ctor threw (malformed family) — ignore */ }
         }
       })

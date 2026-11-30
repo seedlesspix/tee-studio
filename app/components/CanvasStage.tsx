@@ -96,10 +96,13 @@ export default function CanvasStage({
   }, [])
   return (
     <div className="relative" style={{ width: 680, height: 850 }}>
+      {/* Hidden until it has a source: the src is assigned imperatively once the product resolves, and an <img>
+          with no src renders as a broken-image icon for that ~0.7 s (pre-launch review D-3). */}
       <img
         ref={shirtImgRef}
         alt={t('designer.canvas.shirt_alt', 'Shirt preview')}
         crossOrigin="anonymous"
+        className="[&:not([src])]:invisible"
         style={{
           position: 'absolute',
           top: 0, left: 0,

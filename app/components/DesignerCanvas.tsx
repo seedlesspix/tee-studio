@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { isDarkHex, defaultInk, svgFillColors, shouldRecolorArtForDarkGarment } from '../lib/ink'
 import { cascadeSpawn, fitFactor } from '../lib/spawn'
+import { displayMockupUrl } from '../lib/mockupDisplay'
 import CanvasStage from './CanvasStage'
 import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
@@ -322,9 +323,35 @@ function constrainObject(obj: any, bounds: { left: number; top: number; right: n
 // Loads an image only to read its natural pixel dimensions (naturalWidth/Height
 // need no CORS). Used to convert admin-captured print-area pixels into the
 // percentages the overlay renders. Resolves null on error.
+// Font families a saved side's objects need — plain text's fontFamily and a curved bake's source font — so a
+// restore can load them BEFORE Fabric measures anything. With on-demand fonts (FontProvider registers, never
+// preloads) a restored text would otherwise be measured + drawn in a fallback face.
+function fontFamiliesInObjects(lists: unknown[]): string[] {
+  const out = new Set<string>()
+  for (const l of lists) {
+    if (!Array.isArray(l)) continue
+    for (const o of l as Array<Record<string, unknown>>) {
+      const f = o?.fontFamily || o?._curveFontFamily
+      if (typeof f === 'string' && f) out.add(f)
+    }
+  }
+  return [...out]
+}
+function objectsOfJson(cj: unknown): unknown[] {
+  if (!cj) return []
+  try {
+    const p = typeof cj === 'string' ? JSON.parse(cj) : cj
+    return Array.isArray(p?.objects) ? p.objects : []
+  } catch { return [] }
+}
+
 function getImageNaturalSize(url: string): Promise<{ w: number; h: number } | null> {
   return new Promise((resolve) => {
     const img = new Image()
+    // Same CORS mode as the stage <img crossOrigin="anonymous">, so the browser shares ONE request / cache entry
+    // for the mockup instead of downloading it twice (the duplicate used to finish at ~11 s and gate the print
+    // box — pre-launch review D-2, measured 2026-11-30).
+    img.crossOrigin = 'anonymous'
     img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })
     img.onerror = () => resolve(null)
     img.src = url
@@ -822,6 +849,12 @@ export default function DesignerCanvas({
               // live product's box = target), then per-type follow-ups. Guard on across the transform
               // so the auto-draft writer never snapshots a mid-port state.
               isRestoringRef.current = true
+              // Fonts first (on-demand loading, D-2): load every family the saved sides use before Fabric
+              // enlivens/measures anything, so a restored text never keeps fallback metrics.
+              {
+                const zonesObj = ((data as any).zones && typeof (data as any).zones === 'object' ? (data as any).zones : {}) as Record<string, any>
+                await ensureFontsFor([objectsOfJson(data.canvas_json_front), objectsOfJson(data.canvas_json_back), ...Object.values(zonesObj).map(z => objectsOfJson(z?.canvas_json))])
+              }
               const refitJson = (cj: string | null, snap: unknown, pct: { xPct: number; yPct: number; widthPct: number; heightPct: number } | null | undefined): { objs: CanvasObj[]; scale: number } => {
                 if (!cj) return { objs: [], scale: 1 }
                 let parsed: { objects?: CanvasObj[] }
@@ -1702,6 +1735,9 @@ export default function DesignerCanvas({
     if (autodraftTimer.current) { clearTimeout(autodraftTimer.current); autodraftTimer.current = null }
     try {
       const { util } = await import('fabric')
+      // Fonts first (on-demand loading, D-2): load every family the snapshot uses before Fabric measures it.
+      const zoneLists = Object.values((state.zones && typeof state.zones === 'object' ? state.zones : {}) as Record<string, any>).map(z => z?.canvas_json?.objects)
+      await ensureFontsFor([state.front?.objects, state.back?.objects, ...zoneLists])
       if (state.front) await canvas.loadFromJSON(state.front)
       if (state.back?.objects?.length) backObjectsRef.current = (await util.enlivenObjects(state.back.objects)) as any[]
       else backObjectsRef.current = []
@@ -1948,6 +1984,12 @@ export default function DesignerCanvas({
           // legacy Shopify metafield for products without a template row.
           ;(async () => {
             try {
+              // Start the mockup natural-size probe NOW, in parallel with the template round-trip, so the print
+              // box isn't gated on a download that only began after the DB answered (D-2).
+              const naturalProbe = (async () => {
+                for (const img of allImages) { const n = await getImageNaturalSize(img.url); if (n) return n }
+                return null
+              })()
               const { supabase } = await import('../lib/supabase')
               const { data: tpl } = await supabase
                 .from('product_templates')
@@ -2007,12 +2049,7 @@ export default function DesignerCanvas({
                   // Derive the mockup's natural size from the FIRST image that actually loads (not just
                   // allImages[0] — the onesie's renamed URLs could be broken) and CACHE it so a toggle
                   // can re-pick the per-method area without a refetch.
-                  let natural: { w: number; h: number } | null = null
-                  for (const img of allImages) {
-                    natural = await getImageNaturalSize(img.url)
-                    if (natural) break
-                  }
-                  mockupNaturalRef.current = natural
+                  mockupNaturalRef.current = await naturalProbe
                 }
                 // Set the resolved method UNLESS the customer already toggled during this async load (don't
                 // clobber their choice). React dedupes a same-value set; the templateReadyTick bump below
@@ -2492,7 +2529,9 @@ export default function DesignerCanvas({
   // background <img> + the preview composite — never the cut file (vector artwork), so it can't move a print.
   const zoneGarmentUrl = (zone: string, color: string, colorMap: Record<string, { front: string; back: string }>): string => {
     const managed = zoneMockupMapRef.current[normalizeColorKey(color)]?.[zone]
-    if (managed) return managed
+    // Display-size WebP via Supabase's transform endpoint (≈60–105 KB instead of the 1.2 MB 2000-px PNG) — the
+    // stage shows it at ≤ 850 px, and the preview composite is 680×850, so nothing needs the full-res file (D-3).
+    if (managed) return displayMockupUrl(managed)
     const imgs = getColorImages(color, colorMap)
     if (zone === 'front') return imgs?.front || imgs?.back || firstImageUrlRef.current || ''
     if (zone === 'back') return imgs?.back || imgs?.front || firstImageUrlRef.current || ''
@@ -2501,7 +2540,7 @@ export default function DesignerCanvas({
 
   // Foreground overlay (layered mockups) for a zone×color, or '' if none. Admin-managed only — no fallback.
   const zoneOverlayUrl = (zone: string, color: string): string =>
-    zoneOverlayMapRef.current[normalizeColorKey(color)]?.[zone] || ''
+    displayMockupUrl(zoneOverlayMapRef.current[normalizeColorKey(color)]?.[zone] || '')
 
   // ── Default ink follows the garment (pre-launch review D-25/D-26, Denise 2026-11-30) ─────────────────
   // New text / thread / N&N placeholders default to the palette's White on a dark garment and its Black
@@ -3163,6 +3202,11 @@ export default function DesignerCanvas({
         document.fonts.load(`700 16px "${primary}"`), // bold face measures separately
       ])
     } catch { /* unknown/local family the browser can't resolve — nothing to wait on */ }
+  }
+
+  // Pre-load every font a set of saved objects uses (restore paths). No-op for fonts already loaded.
+  const ensureFontsFor = async (lists: unknown[]) => {
+    await Promise.all(fontFamiliesInObjects(lists).map(f => ensureFontLoaded(f)))
   }
 
   // Re-measure the given text objects in place after their fonts are guaranteed loaded. Clears
@@ -4417,6 +4461,42 @@ export default function DesignerCanvas({
   // Export canvas as PNG blob - composite with shirt image using proxy to avoid CORS. `overlaySrc` (layered
   // mockups) draws a FOREGROUND layer (e.g. hoodie strings) ABOVE the design so the baked preview/cart/order
   // image matches the live designer (art sits under the strings). Visual only — never the cut file.
+  // Load an image for compositing. DIRECT CORS load first — the mockup hosts (Supabase storage, Shopify CDN) send
+  // Access-Control-Allow-Origin: *, and the stage <img crossOrigin="anonymous"> already fetched the same URL, so
+  // this is usually a cache hit. The /api/preview base64 proxy is only the FALLBACK: it re-downloaded the full
+  // mockup server-side and shipped it back as JSON — 4–6 s per side on every Save / Next Step (pre-launch review
+  // D-3, measured 2026-11-30).
+  const loadCompositeImage = async (src: string): Promise<HTMLImageElement | null> => {
+    const direct = await new Promise<HTMLImageElement | null>(r => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => r(img)
+      img.onerror = () => r(null)
+      img.src = src
+    })
+    if (direct) return direct
+    try {
+      const res = await fetch(`/api/preview?shirt=${encodeURIComponent(src)}`)
+      if (!res.ok) return null
+      const { shirt } = await res.json()
+      return await new Promise<HTMLImageElement | null>(r => {
+        const img = new Image()
+        img.onload = () => r(img)
+        img.onerror = () => r(null)
+        img.src = shirt
+      })
+    } catch { return null }
+  }
+  // Aspect-fit CONTAIN into the 680×850 composite (what object-fit: contain does on the stage).
+  const drawContain = (ctx: CanvasRenderingContext2D, img: HTMLImageElement) => {
+    const imgAspect = img.naturalWidth / img.naturalHeight
+    const canvasAspect = 680 / 850
+    let drawW = 680, drawH = 850, drawX = 0, drawY = 0
+    if (imgAspect > canvasAspect) { drawH = 680 / imgAspect; drawY = (850 - drawH) / 2 }
+    else { drawW = 850 * imgAspect; drawX = (680 - drawW) / 2 }
+    ctx.drawImage(img, drawX, drawY, drawW, drawH)
+  }
+
   const exportCanvasPNG = async (canvas: any, shirtSrc: string | null | undefined, overlaySrc?: string | null): Promise<Blob | null> => {
     return new Promise(async resolve => {
       try {
@@ -4426,67 +4506,22 @@ export default function DesignerCanvas({
         const ctx = composite.getContext('2d')!
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, 680, 850)
-        // Load the (per-side) shirt image via server proxy to avoid CORS.
+        // The (per-side) shirt image: direct CORS load, proxy fallback, then the stage <img> as a last resort.
         if (shirtSrc && !shirtSrc.startsWith('data:')) {
-          try {
-            const proxyRes = await fetch(`/api/preview?shirt=${encodeURIComponent(shirtSrc)}`)
-            if (proxyRes.ok) {
-              const { shirt } = await proxyRes.json()
-              await new Promise<void>(r => {
-                const img = new Image()
-                img.onload = () => {
-                  const imgAspect = img.naturalWidth / img.naturalHeight
-                  const canvasAspect = 680 / 850
-                  let drawW = 680, drawH = 850, drawX = 0, drawY = 0
-                  if (imgAspect > canvasAspect) {
-                    drawH = 680 / imgAspect
-                    drawY = (850 - drawH) / 2
-                  } else {
-                    drawW = 850 * imgAspect
-                    drawX = (680 - drawW) / 2
-                  }
-                  ctx.drawImage(img, drawX, drawY, drawW, drawH)
-                  r()
-                }
-                img.onerror = () => r()
-                img.src = shirt
-              })
-            }
-          } catch (e) {
-            // fallback: try drawing directly
-            if (shirtImgRef.current?.complete) {
-              try { ctx.drawImage(shirtImgRef.current, 0, 0, 680, 850) } catch (_) {}
-            }
-          }
+          const img = await loadCompositeImage(shirtSrc)
+          if (img) drawContain(ctx, img)
+          else if (shirtImgRef.current?.complete) { try { ctx.drawImage(shirtImgRef.current, 0, 0, 680, 850) } catch { /* tainted/unloaded */ } }
         } else if (shirtImgRef.current?.complete) {
-          try { ctx.drawImage(shirtImgRef.current, 0, 0, 680, 850) } catch (_) {}
+          try { ctx.drawImage(shirtImgRef.current, 0, 0, 680, 850) } catch { /* tainted/unloaded */ }
         }
         // Draw design canvas on top
         const designEl = canvasRef.current
         if (designEl) ctx.drawImage(designEl, 0, 0, 680, 850)
-        // Foreground overlay (layered mockups) ABOVE the design — same aspect-fit CONTAIN as the base
-        // mockup, via the same CORS proxy. No overlay → skipped (a no-op for every current garment).
+        // Foreground overlay (layered mockups) ABOVE the design — same aspect-fit CONTAIN as the base mockup.
+        // No overlay → skipped (a no-op for every current garment); a load failure just omits it.
         if (overlaySrc && !overlaySrc.startsWith('data:')) {
-          try {
-            const ovRes = await fetch(`/api/preview?shirt=${encodeURIComponent(overlaySrc)}`)
-            if (ovRes.ok) {
-              const { shirt: ov } = await ovRes.json()
-              await new Promise<void>(r => {
-                const img = new Image()
-                img.onload = () => {
-                  const imgAspect = img.naturalWidth / img.naturalHeight
-                  const canvasAspect = 680 / 850
-                  let drawW = 680, drawH = 850, drawX = 0, drawY = 0
-                  if (imgAspect > canvasAspect) { drawH = 680 / imgAspect; drawY = (850 - drawH) / 2 }
-                  else { drawW = 850 * imgAspect; drawX = (680 - drawW) / 2 }
-                  ctx.drawImage(img, drawX, drawY, drawW, drawH)
-                  r()
-                }
-                img.onerror = () => r()
-                img.src = ov
-              })
-            }
-          } catch { /* overlay is best-effort — a fetch/decode failure just omits it */ }
+          const ov = await loadCompositeImage(overlaySrc)
+          if (ov) drawContain(ctx, ov)
         }
         composite.toBlob(blob => resolve(blob), 'image/png', 0.95)
       } catch (e) {
@@ -6140,6 +6175,8 @@ export default function DesignerCanvas({
                   <div key={color} className="relative group">
                     <button
                       onClick={() => handleColorSelect(color)}
+                      title={color}
+                      aria-label={color}
                       style={
                         templateColors[color]?.swatch_image_url
                           ? {

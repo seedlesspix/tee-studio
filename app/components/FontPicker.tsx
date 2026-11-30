@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import FontPreview from './FontPreview'
 
 // Shared font picker: a scrollable list where each row renders its OWN name in that font, so you
 // preview before choosing (a real font menu, not a native <select> that ignores per-option fonts).
@@ -113,9 +114,11 @@ export default function FontPicker({
                   </span>
                 )}
               </div>
-              <div style={{ fontFamily: f.value, fontSize: '18px', color: '#161616', lineHeight: 1.2 }}>
+              {/* Lazy: the row takes its font only once scrolled into view, so opening the picker fetches the
+                  handful of visible fonts, not all 58 (D-2). */}
+              <FontPreview family={f.value} root={listRef} style={{ fontSize: '18px', color: '#161616', lineHeight: 1.2 }}>
                 {previewText || f.label}
-              </div>
+              </FontPreview>
             </button>
           )
         })}

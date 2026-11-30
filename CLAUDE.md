@@ -399,6 +399,28 @@ trusting a read, ask "what does this surface refuse to show me?"
   under the Text box), and the Templates list flags **"⚠ no volume tiers"** — the same ladder is what the
   Shopify discount Function reads off the checkout product, so no ladder = no savings box AND no checkout
   discount, while the Bulk page promises 10% at 6. The missing tiers themselves are data Denise sets in Edit.
+- **Pre-launch review Batch 4 — designer performance (SHIPPED 2026-11-30; D-2/D-3). Measured first on
+  production (headless Chromium): interactive at 10–11 s, fonts 53 files / 1.99 MB = 74% of bytes, 3–4 s blank
+  per color/side switch (1.2 MB 2000-px PNG mockups), Save's `/api/preview` base64 hop 4–6 s per side.** Fixes:
+  (1) **Fonts on demand** — `FontProvider` REGISTERS each managed `FontFace` (`document.fonts.add`) and never
+  calls `load()`; the browser fetches a face the first time DOM text uses it, like an `@font-face` rule, and
+  canvas text awaits it explicitly (`ensureFontLoaded` on select; the restore paths pre-load every family a
+  saved design uses via `ensureFontsFor` BEFORE Fabric measures — the regression to watch: a restored text in a
+  fallback face). Picker rows (`FontPicker`, `MobileTextBand`) take their font only when scrolled into view
+  (`FontPreview`, IntersectionObserver latch). Dev-server check: 6 font files on load (was 53), 12 after
+  scrolling the list. A failed face now `console.warn`s (`face.loaded.catch`). (2) **Print box un-gated** — the
+  mockup natural-size probe runs in parallel with the template fetch and uses `crossOrigin='anonymous'`, so it
+  shares the stage `<img>`'s request/cache entry instead of a second 1.2 MB download. (3) **WebP display
+  mockups** — `zoneGarmentUrl` / `zoneOverlayUrl` rewrite managed Supabase URLs through the image-transform
+  endpoint (`/storage/v1/render/image/public/…?width=1400&format=webp`, `app/lib/mockupDisplay.ts`; ~60–105 KB
+  instead of 0.85–1.25 MB; the `?v=` cache-buster is preserved; Shopify/SVG/data URLs untouched). The preview
+  composite is 680×850, so nothing needs the full-res file. **Billing:** Supabase Pro includes 100 origin
+  images/month of transforms, then $5 per 1,000 — ~270 mockups + overlays ≈ $1/month. (4) **Export without the
+  proxy hop** — `exportCanvasPNG` draws a direct CORS-loaded image (both hosts send ACAO *; usually a cache hit)
+  and falls back to `/api/preview` only if that fails. (5) **Flashes** — the stage `<img>` is invisible until it
+  has a src (no broken-image icon); the `$18`/`?price=` price flash was removed in Batch 1. Not done: the
+  designer still shows the Shopify photo on first paint and swaps to the managed mockup on the first toggle
+  (`zoneMockupMapRef` isn't a dep of the sync effect) — cosmetic, parked.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
