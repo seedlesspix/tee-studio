@@ -445,11 +445,15 @@ trusting a read, ask "what does this surface refuse to show me?"
   goes through `notify()` → the `Notice` strip (`app/components/Notice.tsx`, amber, auto-hides, ✕; never red);
   the order page's post-cart warnings use its on-page error block. The three `window.confirm` decisions
   (method switch, clear-all, cart-line replace) are still native dialogs — a decision needs a real dialog, parked.
-  D-32: HEIC/HEIF go through the same Cloudinary `f_png` conversion as AI/PSD (`cloudinaryFormats`; the PNG
-  rendition IS the bench's cut source, so no `_cutFromDifferentSource` flag); both accept lists + the formats
-  string list HEIC. iOS already converted HEIC to JPEG for a file input that omitted it, so this mostly serves
-  desktop/AirDropped and Android HEIC. **Not yet verified with a real .heic** (no fixture here) — one iPhone
-  test wanted. The 10 MB cap stays (Cloudinary tier). D-20: the Size number is canvas px; the panels now show
+  D-32: HEIC/HEIF upload to Cloudinary like AI/PSD (`cloudinaryFormats`) but the canvas loads a **JPEG**
+  rendition (`f_jpg,q_auto:best,c_limit,w_4000,h_4000`, `.jpg`), not `f_png`: Denise's real iPhone test
+  (2.9 MB HEIC, 2026-11-30) decoded to a 23 MB PNG and Cloudinary refused the derived file —
+  `x-cld-error: File size too large. Got 23088828. Maximum is 10485760` is the plan's 10 MB cap on DERIVED
+  images (the `.heic` extension was a red herring; AI/PSD PNGs never reach it). The same photo as JPEG is
+  2.3 MB at full 3000×4000. The rendition is pre-flighted with a HEAD so a Cloudinary refusal shows its own
+  reason, and the failure notice strips URLs. The rendition IS the bench's cut source (no
+  `_cutFromDifferentSource` flag). Both accept lists + the formats string list HEIC. iOS already converted
+  HEIC to JPEG for a file input that omitted it, so this mostly serves desktop/AirDropped and Android HEIC. D-20: the Size number is canvas px; the panels now show
   "≈ w × h in on the garment" for the selected text (`textInchesFor`: placed px ÷ box px × the template's
   inches — the low-res math; nothing shown for legacy metafield products). D-19: when `reWrapText` breaks a line
   the customer didn't type, the panels show "Wrapped to N lines to fit…" (`wrapNoteFor`: rendered lines vs

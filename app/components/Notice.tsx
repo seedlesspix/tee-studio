@@ -18,8 +18,10 @@ export default function Notice({ notice, onClose, duration = 8000 }: { notice: N
   if (!notice) return null
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-16 z-[80] flex justify-center px-4">
-      <div className="pointer-events-auto flex max-w-md items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg">
-        <p className="whitespace-pre-line leading-snug">{notice.text}</p>
+      <div className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg">
+        {/* min-w-0 + break-words: a long unbroken token (a URL, a filename) wraps instead of running past the
+            strip's edge (Denise's HEIC screenshot, 2026-11-30). */}
+        <p className="min-w-0 flex-1 whitespace-pre-line break-words leading-snug" style={{ overflowWrap: 'anywhere' }}>{notice.text}</p>
         <button type="button" onClick={onClose} aria-label={t('designer.notice_dismiss', 'Dismiss')}
           className="-mr-1 -mt-1 shrink-0 rounded p-1 text-amber-700 hover:bg-amber-100">✕</button>
       </div>

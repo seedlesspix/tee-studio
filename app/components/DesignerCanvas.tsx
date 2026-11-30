@@ -4056,10 +4056,26 @@ export default function DesignerCanvas({
         // destructive conversion. Record the original so the print shop can get
         // the vector — previously we kept only the PNG rendition.
         const originalUrl: string = data.secure_url
-        const pngUrl = originalUrl.replace('/upload/', '/upload/f_png/')
+        // The rendition the canvas loads. AI/PSD → PNG (keeps transparency). HEIC/HEIF → JPEG with a 4000-px cap:
+        // Denise's real iPhone test (2026-11-30) decoded a 2.9 MB HEIC into a 23 MB PNG and Cloudinary refused
+        // the derived file with `x-cld-error: File size too large. Got 23088828. Maximum is 10485760` — the
+        // plan's 10 MB limit on DERIVED images, nothing to do with the URL's extension. The same photo as JPEG
+        // (q_auto:best, c_limit 4000) is 2.3 MB at full 3000×4000, so it fits with room for 48 MP phones.
+        const renditionUrl = isRasterConvert
+          ? originalUrl.replace('/upload/', '/upload/f_jpg,q_auto:best,c_limit,w_4000,h_4000/').replace(/\.(heic|heif)$/i, '.jpg')
+          : originalUrl.replace('/upload/', '/upload/f_png/')
+        const renditionType = isRasterConvert ? 'image/jpeg' : 'image/png'
+        // Pre-flight the rendition so a Cloudinary refusal surfaces ITS reason (the X-Cld-Error header is
+        // CORS-exposed) instead of Fabric's bare "Error loading <url>". A probe that can't run never blocks.
+        try {
+          const probe = await fetch(renditionUrl, { method: 'HEAD' })
+          if (!probe.ok) throw new Error(probe.headers.get('x-cld-error') || `Cloudinary returned ${probe.status}`)
+        } catch (probeErr) {
+          if (probeErr instanceof Error && !/Failed to fetch|NetworkError|Load failed/i.test(probeErr.message)) throw probeErr
+        }
         const { FabricImage } = await import('fabric')
-        const img = await FabricImage.fromURL(pngUrl, { crossOrigin: 'anonymous' })
-        ;(img as any)._uploadSrc = pngUrl
+        const img = await FabricImage.fromURL(renditionUrl, { crossOrigin: 'anonymous' })
+        ;(img as any)._uploadSrc = renditionUrl
         ;(img as any)._uploadName = file.name // D-35
         // Cut-preview parity: the bench cuts from the RAW vector (originalUrl), not this PNG rendition, so
         // a potrace of the PNG would NOT match the produced cut. Flag it so the cut-edge preview is
@@ -4068,15 +4084,17 @@ export default function DesignerCanvas({
         ;(img as any)._cutFromDifferentSource = !isRasterConvert
         await placeImageOnCanvas(img, fabricCanvas)
         // Index the converted PNG in My Uploads (Cloudinary already hosts it).
-        void persistUploadToLibrary({ url: pngUrl, publicId: data.public_id, fileName: file.name, fileType: 'image/png', source: 'converted', width: data.width, height: data.height, originalUrl, originalFormat: ext })
+        void persistUploadToLibrary({ url: renditionUrl, publicId: data.public_id, fileName: file.name, fileType: renditionType, source: 'converted', width: data.width, height: data.height, originalUrl, originalFormat: ext })
         // Track for the order. These types were never tracked at all, so a fresh
         // AI/PSD/EPS upload never reached design_orders.uploaded_files — the print
         // shop only saw it if the customer happened to re-add it from My Uploads.
         uploadedFilesRef.current = [...uploadedFilesRef.current, {
-          name: file.name, url: pngUrl, type: 'image/png', originalUrl, originalFormat: ext,
+          name: file.name, url: renditionUrl, type: renditionType, originalUrl, originalFormat: ext,
         }]
       } catch (err: any) {
-        notify(format(t('notify.convert_failed', "We couldn't process your {ext} file: {error}\n\nPlease try a different file, or email the original to us at {email} and we'll add it to your order."), { ext: ext.toUpperCase(), error: err.message, email: SUPPORT_EMAIL }))
+        // Never show a raw URL to the customer (Fabric's load error embeds one) — keep the reason, drop the link.
+        const reason = String(err?.message || err).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim() || 'unknown error'
+        notify(format(t('notify.convert_failed', "We couldn't process your {ext} file: {error}\n\nPlease try a different file, or email the original to us at {email} and we'll add it to your order."), { ext: ext.toUpperCase(), error: reason, email: SUPPORT_EMAIL }))
       } finally {
         setImageEditBusy(false)
       }
