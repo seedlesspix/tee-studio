@@ -8,6 +8,8 @@ const NN_ROW_ID = '__nn__' // the single collapsed "Names & Numbers" row's id
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { isDarkHex, defaultInk, svgFillColors, shouldRecolorArtForDarkGarment } from '../lib/ink'
+import { cascadeSpawn, fitFactor } from '../lib/spawn'
 import CanvasStage from './CanvasStage'
 import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
@@ -431,10 +433,12 @@ export default function DesignerCanvas({
   const [lineHeight, setLineHeight] = useState(1.16) // Fabric IText default; the Line Spacing slider drives this (multi-line text)
   const [isBold, setIsBold] = useState(false)
   const [isItalic, setIsItalic] = useState(false)
-  // BETA #32(a) — upload-rights confirmation, defaulted CHECKED. Unchecking blocks uploads (enforced in
-  // handleImageUpload via the ref, which also covers drag-drop). Ref mirrors state for the stable handler.
-  const [uploadRightsOk, setUploadRightsOk] = useState(true)
-  const uploadRightsOkRef = useRef(true)
+  // BETA #32(a) — upload-rights confirmation. Defaulted CHECKED on 2026-08-12; REVERSED 2026-11-30 (pre-launch
+  // review D-27, Denise): the customer ticks it themselves, every visit — a pre-ticked rights statement is
+  // not a confirmation. Unchecked blocks uploads (enforced in handleImageUpload via the ref, which also
+  // covers drag-drop). Ref mirrors state for the stable handler.
+  const [uploadRightsOk, setUploadRightsOk] = useState(false)
+  const uploadRightsOkRef = useRef(false)
   useEffect(() => { uploadRightsOkRef.current = uploadRightsOk }, [uploadRightsOk])
   const [isUppercase, setIsUppercase] = useState(false)
   const [textShadow, setTextShadow] = useState(false)
@@ -2499,6 +2503,23 @@ export default function DesignerCanvas({
   const zoneOverlayUrl = (zone: string, color: string): string =>
     zoneOverlayMapRef.current[normalizeColorKey(color)]?.[zone] || ''
 
+  // ── Default ink follows the garment (pre-launch review D-25/D-26, Denise 2026-11-30) ─────────────────
+  // New text / thread / N&N placeholders default to the palette's White on a dark garment and its Black
+  // otherwise — until the customer picks a color themselves (then their pick sticks for the session).
+  // Placed objects are never recolored retroactively: this only moves the DEFAULT for the next thing added.
+  // Garment hex: the template color, else the legacy map, else the swatch — same chain as the cut-lens hint.
+  const garmentHexFor = (color: string) => templateColors[color]?.hex || COLOR_HEX_MAP[color] || shirtHex
+  const garmentIsDark = (color: string = selectedColor) => isDarkHex(garmentHexFor(color))
+  const textColorTouchedRef = useRef(false)
+  const pickTextColor = useCallback((v: Parameters<typeof setTextColor>[0]) => { textColorTouchedRef.current = true; setTextColor(v) }, [])
+  useEffect(() => {
+    if (textColorTouchedRef.current || !dbColors.length) return
+    if (fabricCanvasRef.current?.getActiveObject()) return // a selected object's own fill is mirrored into textColor — leave it
+    const hex = defaultInk(dbColors, garmentIsDark())
+    if (hex) setTextColor(hex)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedColor, dbColors, templateColors, shirtHex])
+
   const handleColorSelect = useCallback((color: string) => {
     markDirty()
     setSelectedColor(color)
@@ -3026,14 +3047,7 @@ export default function DesignerCanvas({
     // Dark-garment HINT for the cut-edge preview (Lens 2): a dark garment is almost always printed as a
     // cut transfer, so we lead with cut lines there. A hint only — cuttability itself is the real gate
     // (the trace), decided server-side. Best hex: the template color, else the legacy map, else the swatch.
-    const gh = templateColors[selectedColor]?.hex || COLOR_HEX_MAP[selectedColor] || shirtHex
-    const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec((gh || '').trim())
-    let garmentDark = false
-    if (m) {
-      const h = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]
-      const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16)
-      garmentDark = (0.299 * r + 0.587 * g + 0.114 * b) < 110
-    }
+    const garmentDark = garmentIsDark() // shared judgment (app/lib/ink.ts) — same weights/threshold as before
     return {
       src: String(obj._uploadSrc), srcW, srcH, placedInW, placedInH,
       dpi: effectiveDpi(srcW, srcH, placedInW, placedInH),
@@ -3944,6 +3958,7 @@ export default function DesignerCanvas({
         const dataUrl = offCanvas.toDataURL('image/png')
         const { FabricImage } = await import('fabric')
         const img = await FabricImage.fromURL(dataUrl)
+        ;(img as any)._uploadSrc = dataUrl // provisional (swapped for the Cloudinary URL below) — stamped first so the low-res check runs at placement (D-28)
         await placeImageOnCanvas(img, fabricCanvas)
         // Persist the rasterized page for display, AND the source PDF as the
         // original. Unlike AI/PSD/EPS (which Cloudinary receives whole), the PDF
@@ -3994,12 +4009,14 @@ export default function DesignerCanvas({
       // prints crisp at any size). Flagged separately from clipart's `_isSvg` so it stays in the Upload
       // section (routing keys off _isSvg) but is skipped by the low-res check on both client and bench.
       if (isVector) (img as any)._isVectorUpload = true
+      // Stamp the source BEFORE placing: placing selects the image, which runs the low-res check, and that
+      // check keys on _uploadSrc — stamping after it meant no warning until the next resize/edit (D-28).
+      ;(img as any)._uploadSrc = dataUrl
       await placeImageOnCanvas(img, fabricCanvas)
       // Track uploaded file for order storage. Provisionally the data URL —
       // swapped for the Cloudinary URL below once it resolves.
       const entry = { name: file.name, url: dataUrl, type: file.type || ext }
       uploadedFilesRef.current = [...uploadedFilesRef.current, entry]
-      ;(img as any)._uploadSrc = dataUrl
       // Persist to My Uploads via Cloudinary (background; needs Cloudinary).
       const uploaded = await uploadToCloudinary(file)
       if (uploaded) {
@@ -4061,6 +4078,12 @@ export default function DesignerCanvas({
     if (sw > maxW || sh > maxH) {
       const fit = Math.min(maxW / (sw || maxW), maxH / (sh || maxH))
       if (fit < 1 && isFinite(fit)) img.scale((img.scaleX || 1) * fit)
+    }
+    // Never exactly on top of existing work (D-31): cascade from the center while the spot is taken.
+    if (overlay && canvasEl) {
+      const others = canvas.getObjects().filter((o: any) => o !== img).map((o: any) => o.getCenterPoint())
+      const p = cascadeSpawn(others, { cx: spawnX, cy: spawnY, w: maxW / 0.8, h: maxH / 0.8 }, img.getScaledWidth?.() || 0, img.getScaledHeight?.() || 0)
+      img.set({ left: p.x, top: p.y })
     }
     img.setCoords?.()
     canvas.setActiveObject(img)
@@ -5190,16 +5213,27 @@ export default function DesignerCanvas({
       // loads natively. Keep the original SVG url for the cut/layout engines via _svgOrigSrc.
       const img: any = isSvg ? await loadSvgHiRes(FabricImage, url) : await FabricImage.fromURL(url, { crossOrigin: 'anonymous' })
       {
-        const canvasEl2 = canvasRef.current
-        const overlay2 = document.querySelector('[data-print-area]') as HTMLElement
-        if (overlay2 && canvasEl2) {
-          const canvasRect = canvasEl2.getBoundingClientRect()
-          const overlayRect = overlay2.getBoundingClientRect()
-          const scaleX = CANVAS_W / canvasRect.width
-          const maxW = overlayRect.width * scaleX * 0.5
-          if (img.width > maxW) img.scaleToWidth(maxW)
+        // Fit to HALF the print box in BOTH dimensions (the deep-link rule, now for every add — D-31), from
+        // the best intrinsic size (Fabric's width can be 0/unreliable for SVG at load) with a measured backstop.
+        const bounds = getPrintAreaBounds()
+        const box = bounds
+          ? { cx: (bounds.left + bounds.right) / 2, cy: (bounds.top + bounds.bottom) / 2, w: bounds.right - bounds.left, h: bounds.bottom - bounds.top }
+          : { cx: spawnX, cy: spawnY, w: CANVAS_W, h: CANVAS_H }
+        const maxW = box.w * 0.5, maxH = box.h * 0.5
+        const el = img._element || (img.getElement && img.getElement())
+        const iw = img.width || el?.naturalWidth || el?.width || 0
+        const ih = img.height || el?.naturalHeight || el?.height || 0
+        const fit = fitFactor(iw, ih, maxW, maxH)
+        if (fit < 1) img.scale(fit)
+        img.set({ left: box.cx, top: box.cy, originX: 'center', originY: 'center' })
+        const sw = img.getScaledWidth?.() || 0, sh = img.getScaledHeight?.() || 0
+        if (sw > maxW || sh > maxH) {
+          const f = Math.min(maxW / (sw || maxW), maxH / (sh || maxH))
+          if (f < 1 && isFinite(f)) img.scale((img.scaleX || 1) * f)
         }
-        img.set({ left: spawnX, top: spawnY, originX: 'center', originY: 'center' })
+        // Never exactly on top of existing work: cascade from the center while the spot is taken (D-31).
+        const p = cascadeSpawn(fabricCanvas.getObjects().map((o: any) => o.getCenterPoint()), box, img.getScaledWidth?.() || 0, img.getScaledHeight?.() || 0)
+        img.set({ left: p.x, top: p.y })
         ;(img as any)._isSvg = isSvg
         if (isSvg) (img as any)._svgOrigSrc = url
         // Which methods this art supports — so a Print↔Embroidery switch keeps it if it's valid there.
@@ -5210,11 +5244,29 @@ export default function DesignerCanvas({
           ;(img as any)._decalNumber = meta.decal.number
           ;(img as any)._decalName = meta.decal.name
         }
+        // Dark garment + single dark-color library art → the palette's White, so the art is visible on
+        // arrival (D-25/D-26, Denise 2026-11-30). Two-color files and light art keep their own colors; a file
+        // the scan can't read is left alone. Same tint mechanism as recolorSvg, so the cut engine sees it.
+        let ink = '#000000'
+        if (isSvg && garmentIsDark()) {
+          try {
+            const text = await fetch(url, { mode: 'cors' }).then(r => (r.ok ? r.text() : ''))
+            const white = defaultInk(dbColors, true)
+            if (text && white && shouldRecolorArtForDarkGarment(svgFillColors(text), true)) {
+              const { filters } = await import('fabric')
+              ;(img as any)._currentColor = white
+              img.filters = [new filters.BlendColor({ color: white, mode: 'tint', alpha: 1 })]
+              img.applyFilters()
+              ink = white
+            }
+          } catch { /* keep the file's own colors */ }
+        }
         fabricCanvas.add(img)
         fabricCanvas.setActiveObject(img)
         lastActiveObjectRef.current = img
-        setSelectedSvgColor('#000000')
+        setSelectedSvgColor(ink)
         fabricCanvas.renderAll()
+        if (ink !== '#000000' && printMethod === 'embroidery') void refreshEmbroideryLook()
       }
     }).catch((e: unknown) => console.error('[designer] art failed to load:', url, e)) // never a silent no-op
   }
@@ -5425,7 +5477,7 @@ export default function DesignerCanvas({
   // time (desktop left aside OR mobile sheet), so its textInputRef binds to a
   // single textarea (two live copies would fight over the ref).
   // Hat-back is curved-only + the arc is template-locked, so the Curve control is hidden there.
-  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: shirtView === 'hat_back' }
+  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: shirtView === 'hat_back' }
   // ── Layers ──────────────────────────────────────────────────────────────────
   // A per-side list of everything on the shirt (FRONT-most first) for the Layers tool. Recomputed each
   // render from the live canvas; re-renders are driven by layersTick (reorder + selection), the
@@ -5556,7 +5608,7 @@ export default function DesignerCanvas({
         fonts: dbFonts.length ? dbFonts : fonts,
         selectedFont, setSelectedFont,
         colors: dbColors,
-        textColor, setTextColor,
+        textColor, setTextColor: pickTextColor,
         onDeselect: () => { const c = fabricCanvasRef.current; c?.discardActiveObject(); c?.renderAll() },
       }}
     />

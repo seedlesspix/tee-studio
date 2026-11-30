@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { AlignLeft, AlignCenter, AlignRight, AlignJustify, MoveHorizontal, MoveVertical } from 'lucide-react'
 import MobileAlignRow from './MobileAlignRow'
+import ClampedNumberInput from './ClampedNumberInput'
 import { useT } from './StringsProvider'
 
 // MobileTextBand — BLOCKER-2 mobile rework, Stage 2. The Text tool's controls laid
@@ -174,9 +175,8 @@ export default function MobileTextBand({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs uppercase tracking-widest text-gray-700">{t('designer.text.size_label', 'Size')}</span>
-                <input
-                  type="number" min={20} max={200} value={fontSize}
-                  onChange={e => setFontSize(Number(e.target.value))}
+                <ClampedNumberInput value={fontSize} min={20} max={200} onCommit={setFontSize}
+                  ariaLabel={t('designer.text.size_label', 'Size')}
                   className="w-16 rounded border border-gray-200 bg-gray-100 px-2 py-1 text-center text-sm text-gray-900 outline-none focus:border-[#dd3333]"
                 />
               </div>

@@ -374,6 +374,23 @@ trusting a read, ask "what does this surface refuse to show me?"
   the screenshot (print box 265 px = 1×, 530 = retina) before touching the art pipeline.**
 
 ### Features & Missing Pieces
+- **Pre-launch review Batch 2 — "bad orders" cluster (SHIPPED 2026-11-30; findings D-25/26/27/28/31/14).**
+  (a) **Default ink follows the garment**: new text / thread / N&N placeholders default to the palette's White
+  on a dark garment (perceived luma < 110, `app/lib/ink.ts`, the cut-lens hint's own weights) and Black
+  otherwise, until the customer picks a color (`textColorTouchedRef` — then their pick sticks). Placed objects
+  are never recolored retroactively. (b) **Dark-garment art**: library SVG art added onto a dark garment is
+  tinted the palette's White when the file is ONE dark color (`svgFillColors` scan; two-color files like T4025,
+  light art and unreadable files keep their colors) — same BlendColor tint as recolorSvg, so the cut engine
+  sees it. (c) **Art fit = half the print box in BOTH dimensions** for every add (the deep-link rule; it used to
+  cap width only, with no intrinsic-size fallback) and **new objects cascade** down-right from the center while
+  the spot is taken (`app/lib/spawn.ts`, 6% of the box per step, bounded inside the box) — uploads too (still
+  0.8 fit). (d) **Low-res warning at placement**: `_uploadSrc` is stamped BEFORE `placeImageOnCanvas` (placing
+  selects → `refreshLowRes`, which keys on the stamp; stamping after meant no warning until the next edit),
+  and the **Order page** recomputes the same judgment from `canvas_json` + the frozen `print_area` snapshot
+  (`app/lib/orderLowRes.ts`, no schema change) into an amber note under the previews. (e) **Typed Size is
+  clamped** to the slider range on blur/Enter (`ClampedNumberInput`; there never was a numeric 200 cap — the
+  only limit is the box fit in `reWrapText`, and a cleared field used to become size 0). (f) The designer
+  Upload panel's **"I own this artwork" box starts UNCHECKED every visit** (reverses the 2026-08-12 default).
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
@@ -1019,7 +1036,10 @@ correctness; if ever added it must accept ONLY store-origin URLs (`NEXT_PUBLIC_S
 `*.tshirtdeli.com`) or a store-relative path, rendered as a plain link — never an open redirect.
 
 **Landing color (Denise, 2026-10-17 — three rules, all decided):** (1) a deep-linked garment opens in
-the **admin's first template color** (Templates → Colors order), never Shopify's first option value
+the **admin's first template color** (Templates → Colors → **"Set as default"**, added 2026-11-30 — before
+that every row sat at `sort_order` 0 and "first" was database order, which is how the Bears design opened on
+Black at the pre-launch review; a template with tied rows shows an amber hint instead of a Default badge, and a
+newly saved color goes to the END of the order so it can never tie), never Shopify's first option value
 (which landed the Cotton T on Columbia Blue by accident and would land a white design on White for
 3501 / the tote / every EmergenTee). (2) An art item flagged **"Light artwork — show on a dark
 garment"** (`clipart_items.is_light`, Art Library checkbox, human-set on purpose: a full server-side

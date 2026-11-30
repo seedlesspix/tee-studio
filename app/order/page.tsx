@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useMemo, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { Tables } from '@/types/database'
 import { type RosterEntry, rosterShirtCount } from '@/app/lib/namesNumbers'
@@ -10,6 +10,7 @@ import Spinner from '@/app/components/Spinner'
 import { format } from '@/app/lib/uiStrings'
 import { supabase } from '@/app/lib/supabase'
 import { VOLUME_DISCOUNT, currentTier, nextTier, resolveTiers, type VolumeTier } from '@/app/lib/volumeTiers'
+import { lowResNotesForOrder } from '@/app/lib/orderLowRes'
 import { orderZones, customerZoneLabel } from '@/app/lib/zones'
 
 type DesignOrder = Omit<Tables<'design_orders'>, 'quantities'> & {
@@ -57,6 +58,9 @@ function OrderPage() {
   // …and the exact old cart LINE KEY, so we can remove just that line first-party (seamless replace).
   const replaceLine = searchParams.get('replace_line') || ''
   const [design, setDesign] = useState<DesignOrder | null>(null)
+  // Low-resolution images, recomputed from the saved design (D-28) — the same judgment as the designer's live
+  // warning, surfaced here so it is seen before Add to Cart. Memoized: canvas_json can be megabytes.
+  const lowResNotes = useMemo(() => (design ? lowResNotesForOrder(design) : []), [design])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   // Sizes in Shopify variant order (from the design's available_sizes) — the
   // merchant's intended display order, never alphabetized or a hardcoded list.
@@ -321,6 +325,23 @@ function OrderPage() {
               </div>
             )
           })()}
+          {lowResNotes.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="font-bold">{t('order.lowres_title', 'Heads-up: an image may print blurry')}</p>
+              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                {lowResNotes.map(n => {
+                  const side = n.side === 'front' ? t('order.side_front', 'FRONT') : n.side === 'back' ? t('order.side_back', 'BACK') : customerZoneLabel(n.side).toUpperCase()
+                  return (
+                    <li key={`${n.side}-${n.name}`}>
+                      {n.tier === 'small'
+                        ? format(t('order.lowres_item_small', '{side}: "{name}" is a small file ({w} × {h} px) and may print blurry. A larger original will look better — or go back and make it smaller.'), { side, name: n.name, w: String(n.srcW), h: String(n.srcH) })
+                        : format(t('order.lowres_item', '{side}: "{name}" is about {dpi} DPI at this size (300+ looks best). Go back and make it smaller, or send us a higher-resolution original.'), { side, name: n.name, dpi: String(n.dpi) })}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
           {/* Edit design link */}
           <a href={editUrl}
             className="mt-4 inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-mono font-medium text-gray-900 hover:border-[#dd3333] hover:text-[#dd3333] transition-all">

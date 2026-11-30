@@ -4,6 +4,7 @@ import { AlignLeft, AlignCenter, AlignRight, AlignJustify, MoveHorizontal, MoveV
 import ClipartPanel, { type ArtMeta } from './ClipartPanel'
 import MyUploadsPanel, { type UploadItem } from './MyUploadsPanel'
 import FontPicker from './FontPicker'
+import ClampedNumberInput from './ClampedNumberInput'
 import { useT } from './StringsProvider'
 
 // SelectionPanel — the designer's LEFT TOOL PANEL BODY (Text / Upload / Clipart).
@@ -193,8 +194,8 @@ export default function SelectionPanel({
                   <div>
                     <div className="flex justify-between items-center">
                       <label className="text-xs text-gray-800 uppercase tracking-widest font-mono">{t('designer.text.size_label', 'Size')}</label>
-                      <input type="number" min={8} max={200} value={fontSize}
-                        onChange={e => setFontSize(Number(e.target.value))}
+                      <ClampedNumberInput value={fontSize} min={8} max={200} onCommit={setFontSize}
+                        ariaLabel={t('designer.text.size_label', 'Size')}
                         className="w-14 bg-gray-100 border border-gray-200 rounded px-2 py-1 text-xs text-gray-900 outline-none text-center focus:border-[#dd3333]"
                       />
                     </div>

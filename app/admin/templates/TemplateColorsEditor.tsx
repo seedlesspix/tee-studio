@@ -35,8 +35,9 @@ type Row = {
   hex: string
   swatch_image_url: string | null
   autofilled: boolean
+  sort_order: number | null // admin order; the LOWEST saved row is the template's default (landing) color
 }
-type SavedState = Record<string, { id: string; hex: string; swatch_image_url: string | null }>
+type SavedState = Record<string, { id: string; hex: string; swatch_image_url: string | null; sort_order: number | null }>
 
 export default function TemplateColorsEditor({ templateId, shopifyProductId, onMessage }: Props) {
   const [rows, setRows] = useState<Row[]>([])
@@ -82,7 +83,7 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
       const autofillMap: Record<string, string> = {}
       ;(all ?? []).forEach(r => { if (!(r.color_name in autofillMap) && r.hex) autofillMap[r.color_name] = r.hex })
       const savedState: SavedState = {}
-      ;(existing ?? []).forEach(r => { savedState[r.color_name] = { id: r.id, hex: r.hex, swatch_image_url: r.swatch_image_url } })
+      ;(existing ?? []).forEach(r => { savedState[r.color_name] = { id: r.id, hex: r.hex, swatch_image_url: r.swatch_image_url, sort_order: r.sort_order } })
 
       // Prefer the product's real Shopify colors; fall back to any already-saved names if the product
       // fetch failed. Any SAVED assignment whose color is no longer on the Shopify product is appended as
@@ -95,9 +96,9 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
       const colorNames = shopifyColors.length ? [...shopifyColors, ...staleNames] : Object.keys(existingMap)
       const built: Row[] = colorNames.map(name => {
         const ex = existingMap[name]
-        if (ex) return { color_name: name, id: ex.id, hex: ex.hex, swatch_image_url: ex.swatch_image_url, autofilled: false }
+        if (ex) return { color_name: name, id: ex.id, hex: ex.hex, swatch_image_url: ex.swatch_image_url, autofilled: false, sort_order: ex.sort_order }
         const af = autofillMap[name]
-        return { color_name: name, id: null, hex: af ?? '', swatch_image_url: null, autofilled: !!af }
+        return { color_name: name, id: null, hex: af ?? '', swatch_image_url: null, autofilled: !!af, sort_order: null }
       })
       setRows(built)
       setSaved(savedState)
@@ -135,13 +136,16 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
     if (r.id) {
       const { error } = await supabase.from('product_template_colors').update(payload).eq('id', r.id)
       if (error) { onMessage(`Error saving "${r.color_name}": ${error.message}`, 'error'); return false }
-      setSaved(prev => ({ ...prev, [r.color_name]: { id: r.id!, hex, swatch_image_url: r.swatch_image_url } }))
+      setSaved(prev => ({ ...prev, [r.color_name]: { id: r.id!, hex, swatch_image_url: r.swatch_image_url, sort_order: r.sort_order } }))
       setRow(r.color_name, { hex, autofilled: false })
     } else {
-      const { data, error } = await supabase.from('product_template_colors').insert(payload).select().single()
+      // A new row goes to the END of the admin order so it can never tie with (and silently displace) the
+      // default color — a tie leaves "first" to database order, which is how the Cotton T landed on Black.
+      const sort_order = Math.max(-1, ...Object.values(saved).map(s => s.sort_order ?? 0)) + 1
+      const { data, error } = await supabase.from('product_template_colors').insert({ ...payload, sort_order }).select().single()
       if (error) { onMessage(`Error saving "${r.color_name}": ${error.message}`, 'error'); return false }
-      setSaved(prev => ({ ...prev, [r.color_name]: { id: data.id, hex, swatch_image_url: r.swatch_image_url } }))
-      setRow(r.color_name, { id: data.id, hex, autofilled: false })
+      setSaved(prev => ({ ...prev, [r.color_name]: { id: data.id, hex, swatch_image_url: r.swatch_image_url, sort_order } }))
+      setRow(r.color_name, { id: data.id, hex, autofilled: false, sort_order })
     }
     // The swatch image was cleared (saved had one, now null) — delete the storage file now that the DB
     // no longer points at it, so DB + storage drop together. Deferred here (NOT in handleRemoveImage)
@@ -208,6 +212,29 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
 
   const dirtyCount = rows.filter(rowDirty).length
 
+  // The DEFAULT (landing) color = the saved, live row with the lowest sort_order — what a Grab 'n Go deep link
+  // or a blank visit opens in (pickLandingColor in app/lib/deepLink.ts). Only shown when it is unambiguous:
+  // with ties (every row 0, the state every template started in) "first" is database order, so no badge and
+  // a hint instead. "Set as default" resequences ALL saved rows (0..n) so the choice is explicit and stable.
+  const landingCandidates = rows.filter(r => r.id && !staleColors.has(r.color_name))
+  const minOrder = landingCandidates.length ? Math.min(...landingCandidates.map(r => r.sort_order ?? 0)) : null
+  const atMin = landingCandidates.filter(r => (r.sort_order ?? 0) === minOrder)
+  const defaultName = atMin.length === 1 ? atMin[0].color_name : null
+  const [settingDefault, setSettingDefault] = useState<string | null>(null)
+  const handleSetDefault = async (r: Row) => {
+    if (!r.id) return
+    setSettingDefault(r.color_name)
+    const ordered = [r, ...landingCandidates.filter(x => x.color_name !== r.color_name)]
+    const results = await Promise.all(ordered.map((x, i) => supabase.from('product_template_colors').update({ sort_order: i }).eq('id', x.id!)))
+    setSettingDefault(null)
+    const failed = results.find(res => res.error)
+    if (failed?.error) { onMessage(`Could not set the default color: ${failed.error.message}`, 'error'); return }
+    const orderOf = new Map(ordered.map((x, i) => [x.color_name, i]))
+    setRows(prev => prev.map(x => orderOf.has(x.color_name) ? { ...x, sort_order: orderOf.get(x.color_name)! } : x))
+    setSaved(prev => { const n = { ...prev }; for (const [name, i] of orderOf) if (n[name]) n[name] = { ...n[name], sort_order: i }; return n })
+    onMessage(`"${r.color_name}" is now the default color — deep links and blank visits open this garment in it.`)
+  }
+
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5 mt-6">
       <div className="flex items-center justify-between mb-1">
@@ -219,9 +246,16 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
           {savingAll ? 'Saving…' : `Save all${dirtyCount ? ` (${dirtyCount})` : ''}`}
         </button>
       </div>
-      <p className="text-xs text-gray-500 font-mono mb-4">
+      <p className="text-xs text-gray-500 font-mono mb-1">
         Auto-loaded from the product’s Shopify colors. Hex is required (print + fallback swatch);
         the swatch image is optional (for heathered / two-tone garments).
+      </p>
+      <p className="text-xs font-mono mb-4 text-gray-500">
+        {defaultName
+          ? <>The <span className="text-black">default color</span> (where design links and blank visits open this garment) is <span className="text-black">{defaultName}</span>. Use “Set as default” on another saved color to change it.</>
+          : landingCandidates.length > 1
+            ? <span className="text-amber-700">No default color is set — design links and blank visits open this garment in whichever saved color the database returns first. Click “Set as default” on the color customers should land on.</span>
+            : <>Save a hex for at least one color, then mark one “Set as default” to choose where design links and blank visits land.</>}
       </p>
 
       {loading ? (
@@ -243,6 +277,16 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
                 </div>
 
                 <span className="w-32 shrink-0 text-sm font-mono text-black truncate" title={r.color_name}>{r.color_name}</span>
+                {defaultName === r.color_name ? (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-gray-300 bg-gray-100 text-gray-700 whitespace-nowrap"
+                    title="Design links and blank visits open this garment in this color">Default</span>
+                ) : r.id && !staleColors.has(r.color_name) ? (
+                  <button onClick={() => handleSetDefault(r)} disabled={settingDefault != null}
+                    title="Make this the color design links and blank visits open this garment in"
+                    className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-gray-200 text-gray-500 hover:border-gray-400 hover:text-black whitespace-nowrap">
+                    {settingDefault === r.color_name ? '…' : 'Set as default'}
+                  </button>
+                ) : null}
 
                 <input type="color" value={pickerHex} title="Pick color"
                   onChange={e => setRow(r.color_name, { hex: e.target.value, autofilled: false })}
