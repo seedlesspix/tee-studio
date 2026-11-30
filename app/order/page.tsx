@@ -61,6 +61,11 @@ function OrderPage() {
   // Low-resolution images, recomputed from the saved design (D-28) — the same judgment as the designer's live
   // warning, surfaced here so it is seen before Add to Cart. Memoized: canvas_json can be megabytes.
   const lowResNotes = useMemo(() => (design ? lowResNotesForOrder(design) : []), [design])
+  // Customer-facing method name ("Print" / "Embroidery") — the per-side charge lines are built from it, so an
+  // embroidered hat reads "Front Embroidery", never "Front Print" (pre-launch review D-38). The stored key
+  // (screen_print / embroidery) is load-bearing and never changes; only the display does.
+  const methodKey = design?.print_method || 'screen_print'
+  const methodName = (() => { const mk = 'method.' + methodKey; const s = t(mk); return s === mk ? methodKey.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) : s })()
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   // Sizes in Shopify variant order (from the design's available_sizes) — the
   // merchant's intended display order, never alphabetized or a hardcoded list.
@@ -357,7 +362,7 @@ function OrderPage() {
             <p className="text-xs font-mono text-gray-900 uppercase tracking-widest mb-1">{t('order.product_label', 'Product')}</p>
             <p className="text-lg font-bold text-gray-900">{design?.product_title}</p>
             <p className="text-sm text-gray-900 mt-1">{t('order.color_label', 'Color:')} {design?.selected_color}</p>
-            <p className="text-sm text-gray-900">{t('order.method_label', 'Method:')} {(() => { const mk = 'method.' + (design?.print_method || 'screen_print'); const s = t(mk); return s === mk ? (design?.print_method || 'print').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) : s })()}</p>
+            <p className="text-sm text-gray-900">{t('order.method_label', 'Method:')} {methodName}</p>
           </div>
 
           {/* Pricing */}
@@ -370,13 +375,13 @@ function OrderPage() {
               </div>
               {frontCharge > 0 && (
                 <div className="flex justify-between text-gray-900">
-                  <span>{t('order.front_print', 'Front Print')}</span>
+                  <span>{format(t('order.side_charge', '{side} {method}'), { side: t('order.side_front_name', 'Front'), method: methodName })}</span>
                   <span className="text-gray-900">+${frontCharge.toFixed(2)}</span>
                 </div>
               )}
               {backCharge > 0 && (
                 <div className="flex justify-between text-gray-900">
-                  <span>{t('order.back_print', 'Back Print')}</span>
+                  <span>{format(t('order.side_charge', '{side} {method}'), { side: t('order.side_back_name', 'Back'), method: methodName })}</span>
                   <span className="text-gray-900">+${backCharge.toFixed(2)}</span>
                 </div>
               )}
@@ -385,7 +390,7 @@ function OrderPage() {
                 const c = Number(zoneMap[z]?.print_charge) || 0
                 return c > 0 ? (
                   <div key={z} className="flex justify-between text-gray-900">
-                    <span>{format(t('order.zone_print', '{zone} Print'), { zone: customerZoneLabel(z) })}</span>
+                    <span>{format(t('order.side_charge', '{side} {method}'), { side: customerZoneLabel(z), method: methodName })}</span>
                     <span className="text-gray-900">+${c.toFixed(2)}</span>
                   </div>
                 ) : null

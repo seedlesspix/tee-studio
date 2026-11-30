@@ -4929,6 +4929,8 @@ export default function DesignerCanvas({
     // Names & Numbers CTA — hidden for the same reasons the rail hides the 'names' tab:
     // embroidery mode, templates with N&N turned off, and the text-only hat-back (see railHiddenKeys).
     onNames: (printMethod === 'embroidery' || !namesNumbersEnabled || shirtView === 'hat_back') ? undefined : () => { handleSelectTab('names'); setBandOpen(true) }, // handleSelectTab (not setActiveTab) so the N&N CTA also auto-opens on the Back, same as the Names tab
+    // Embroidery hides Upload on purpose — say why in the greeting instead of leaving a silent gap (D-40).
+    note: printMethod === 'embroidery' ? t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you.") : undefined,
     loggedIn, // #25b: hide the "log in to keep this design" tip once signed in
   } : null
   // Per-side surcharge. designer_pricing.sides is a SIDE IDENTITY (1 = Front,
@@ -5767,7 +5769,7 @@ export default function DesignerCanvas({
       </div>
       {sleeveZones.length > 0 && (
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono uppercase tracking-widest text-gray-400">Add sleeve prints</span>
+          <span className="text-[10px] font-mono uppercase tracking-widest text-gray-400">{format(t('designer.add_sleeve_label', 'Add sleeve {method}'), { method: t('method.' + printMethod, methodLabel(printMethod)).toLowerCase() })}</span>
           {sleeveZones.map(z => (
             <button key={z} onClick={() => switchView(z)}
               className={`px-3 py-1 rounded-full text-[11px] font-mono transition-all ${

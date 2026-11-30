@@ -391,6 +391,14 @@ trusting a read, ask "what does this surface refuse to show me?"
   clamped** to the slider range on blur/Enter (`ClampedNumberInput`; there never was a numeric 200 cap — the
   only limit is the box fit in `reWrapText`, and a cleared field used to become size 0). (f) The designer
   Upload panel's **"I own this artwork" box starts UNCHECKED every visit** (reverses the 2026-08-12 default).
+- **Pre-launch review Batch 3 — embroidery wording (SHIPPED 2026-11-30; D-38/39/40).** The Order page's
+  per-side charge lines are built from the method name (`order.side_charge` = '{side} {method}' → "Front
+  Embroidery" on a hat, "Front Print" on a tee; the old `order.front_print/back_print/zone_print` keys are
+  gone), the sleeve-pill label follows the method (`designer.add_sleeve_label`), embroidery mode explains the
+  deliberately hidden Upload tool (`designer.upload.unavailable_embroidery`, in the blank-garment greeting and
+  under the Text box), and the Templates list flags **"⚠ no volume tiers"** — the same ladder is what the
+  Shopify discount Function reads off the checkout product, so no ladder = no savings box AND no checkout
+  discount, while the Bulk page promises 10% at 6. The missing tiers themselves are data Denise sets in Edit.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

@@ -12,6 +12,7 @@ type EmptyState = {
   showGreeting: boolean
   onAddText: () => void
   onUpload?: () => void // omitted in embroidery (no uploads) → the Upload CTA is hidden
+  note?: string // extra line under the greeting (embroidery: why there is no Upload, and what to do instead — D-40)
   onAddArt?: () => void // omitted on the text-only hat-back → the Add Art CTA is hidden
   onNames?: () => void // omitted in embroidery and when the product template disables N&N
   loggedIn?: boolean // drives the "log in to keep this design" tip (hidden once logged in)
@@ -213,6 +214,7 @@ export default function CanvasStage({
               <div>
                 <p className="text-lg font-black tracking-tight text-gray-900">{t('designer.empty.build_heading', "Let's build it.")}</p>
                 <p className="mt-1 text-xs leading-relaxed text-gray-500">{emptyState.onUpload ? t('designer.empty.sub_with_upload', 'Add text, upload your art, or browse designs to get started.') : t('designer.empty.sub_no_upload', 'Add text or browse designs to get started.')}</p>
+                {emptyState.note && <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500">{emptyState.note}</p>}
               </div>
             )}
             <div className="flex w-full flex-col gap-2">

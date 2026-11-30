@@ -164,6 +164,13 @@ export default function SelectionPanel({
                     </p>
                   )}
                 </div>
+                {/* Embroidery hides the Upload tool on purpose (raster can't be stitched) — say so here, where the
+                    customer is working, instead of leaving a silent gap (pre-launch review D-40). */}
+                {printMethod === 'embroidery' && (
+                  <p className="text-[11px] text-gray-500 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 leading-relaxed">
+                    {t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you.")}
+                  </p>
+                )}
                 {/* Only shown when a text is selected — the one state where the
                     box is occupied and "start a new one" isn't obvious. With
                     nothing selected the box already starts a new text, so the
