@@ -282,6 +282,10 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   ASPECT change, so a re-export that moved the garment at the same size is invisible to them — the check is a
   sweep of every mockup file (garment alpha bounding box vs each zone's print areas, 20 px tolerance; scratchpad
   `framing-all.mjs` on 2026-11-30, may be cleared — ~15 min for 275 files). Re-run it after any bulk re-export.
+  **Sweep result 2026-11-30 (all 275 rows):** 267 transparent, 0 outside the garment, 0 dimension changes, every
+  Front/Back box centered within 35 px (Chest and sleeve boxes are off-center by design). The only opaque files
+  are the **8 Dad Hats (6245) mockups — they are JPEGs**, which cannot carry transparency; until they are
+  re-exported as PNG, a Dad Hat preview shows the JPEG's own background as a square on the cream composite.
 
 ### TypeScript Usage
 - **Interfaces** for component props and API responses (inline, not in separate files)
