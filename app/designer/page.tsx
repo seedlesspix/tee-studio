@@ -45,14 +45,21 @@ function DesignerContent() {
   const designParam = searchParams.get('design') || ''
   const garmentParam = searchParams.get('garment') || ''
   const deepLinkActive = !!designParam.trim() && !designId && !restoreId
+  // No product at all — a bare /designer visit (the site root redirects here; the store's FAQ links to it):
+  // resolve exactly like a Grab 'n Go link that carries no garment, i.e. open the DEFAULT garment with the
+  // product picker, so the customer's first decision is the product — never an empty, unpriced canvas
+  // (pre-launch review D-1, 2026-11-30).
+  const blankEntry = !productIdParam && !designId && !restoreId && !deepLinkActive
+  const needsResolve = deepLinkActive || blankEntry
 
   // Resolve the deep link before the canvas mounts, so DesignerCanvas keeps its product-first lifecycle
   // untouched (it just receives a product_id + "place this art" + "open the picker" like any other entry).
   const [resolved, setResolved] = useState<DeepLinkResolved | null>(null)
   useEffect(() => {
-    if (!deepLinkActive) return
+    if (!needsResolve) return
     let alive = true
-    const q = new URLSearchParams({ design: designParam })
+    const q = new URLSearchParams()
+    if (designParam) q.set('design', designParam)
     // Resolve the garment that will actually be ON SCREEN: the link's ?garment=, else the product already in
     // the URL (post-pick navigation) — so the landing color below is computed for that garment, not the default.
     if (garmentParam) q.set('garment', garmentParam)
@@ -63,22 +70,22 @@ function DesignerContent() {
       // Resolution failed → open normally (never an error page for a deep link).
       .catch(() => { if (alive) setResolved({ design: null, garment: null }) })
     return () => { alive = false }
-  }, [deepLinkActive, designParam, garmentParam, productIdParam])
+  }, [needsResolve, designParam, garmentParam, productIdParam])
 
-  if (deepLinkActive && !resolved) return <Loading />
+  if (needsResolve && !resolved) return <Loading />
 
   // A product in the URL always wins (that's the post-pick navigation, and every pre-existing entry path);
   // the resolver's garment is only the fallback for a bare ?design= link.
-  const productId = productIdParam || (deepLinkActive ? resolved?.garment?.productId ?? '' : '')
+  const productId = productIdParam || (needsResolve ? resolved?.garment?.productId ?? '' : '')
   // The picker opens on load only when nobody chose the garment: no product in the URL and no ?garment=
   // that resolved (decision 5: a resolved &garment= skips the picker — the choice was made store-side).
-  const openPickerOnLoad = deepLinkActive && !productIdParam && !resolved?.garment?.matched
+  const openPickerOnLoad = needsResolve && !productIdParam && !resolved?.garment?.matched
   // NOT gated on deepLinkActive: Next.js wires useSearchParams to the native History API, so the
   // designer's own strip of ?design= (history.replaceState after placement) re-renders this page with
   // deepLinkActive=false. The resolved design must outlive that strip — the on-load picker reads it
   // when the customer picks a garment (chooseProduct carries ?design= to the new garment). Gating it on
   // the live URL dropped the prop between placement and the pick, so the picked garment opened blank
-  // (found on the branch preview, 2026-10-16). `resolved` is only ever set by a deep link, so this is
+  // (found on the branch preview, 2026-10-16). `resolved` is only set by a deep link or a blank entry (whose design is null), so this is
   // still undefined on every other entry path.
   const placeDecal = resolved?.design ?? undefined
   // Landing color (2026-10-17): a theme ?color= wins; else the resolver's pick — the admin's first template
@@ -93,7 +100,7 @@ function DesignerContent() {
   } catch {
     title = searchParams.get('title') || 'Custom Product'
   }
-  if (!searchParams.get('title') && deepLinkActive && !productIdParam && resolved?.garment?.title) title = resolved.garment.title
+  if (!searchParams.get('title') && needsResolve && !productIdParam && resolved?.garment?.title) title = resolved.garment.title
 
   return (
     <main className="w-screen lg:h-screen lg:overflow-hidden bg-[#0d0d0d]">

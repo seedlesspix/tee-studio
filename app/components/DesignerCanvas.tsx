@@ -4658,6 +4658,9 @@ export default function DesignerCanvas({
       const nnActive = nnEntries.length > 0
       const effQuantities = nnActive ? rosterSizeQuantities(nnEntries) : quantities
       const effTotalQty = nnActive ? rosterShirtCount(nnEntries) : totalQty
+      // handleNextStep gates on this before calling; the throw is the type-level backstop so a null price can
+      // never be written into an order row as NaN.
+      if (unitPrice == null || pricePerItem == null) throw new Error('Product price has not resolved yet')
       const effTotalPrice = effTotalQty * pricePerItem
 
       // 5. Save to design_orders via the server route (service role) — the
@@ -4861,9 +4864,11 @@ export default function DesignerCanvas({
     }
   })
 
-  const unitPrice = selectedVariant
-    ? parseFloat(selectedVariant.price.amount)
-    : productPrice || 18
+  // The garment's price is the resolved Shopify variant's. Until the variant resolves there is NO price (null →
+  // the bar shows nothing, Next Step waits). The old `productPrice || 18` fallback showed a hardcoded $18.00 on a
+  // product-less designer and flashed the URL's ?price= value before the product loaded (pre-launch review
+  // D-1 / D-3, 2026-11-30). `productPrice` is still carried in draft snapshots for restore links.
+  const unitPrice: number | null = selectedVariant ? parseFloat(selectedVariant.price.amount) : null
   const totalQty = Object.values(quantities).reduce((a, b) => a + b, 0)
   // Which specific sides carry design content. The active view's objects live on
   // the live canvas; the opposite view's objects are swapped out into its ref on
@@ -4917,8 +4922,7 @@ export default function DesignerCanvas({
   // Total print charge = every zone this product offers that has content (front/back today; + sleeves/hat
   // once the selector is live). Gated zones never gain content, so this equals front+back until cutover.
   const printCharge = zones.reduce((sum, z) => sum + zoneCharge(z), 0)
-  const pricePerItem = unitPrice + printCharge
-  const total = (totalQty * pricePerItem).toFixed(2)
+  const pricePerItem: number | null = unitPrice == null ? null : unitPrice + printCharge
 
   // Serialize enough of the current design to fully rebuild it after a login
   // round-trip. The live canvas holds the current view's objects; the other
@@ -5342,6 +5346,12 @@ export default function DesignerCanvas({
       alert(t('designer.next_empty', 'Please add a design before continuing. Add text, clipart, or upload an image.'))
       return
     }
+    // No resolved Shopify variant → no price yet (product still loading, or no variant for this color/size).
+    // Never save an order row without a real price.
+    if (pricePerItem == null) {
+      alert(t('designer.price_pending', "The product's price hasn't loaded yet — give it a moment and try again."))
+      return
+    }
     // Item 31 — Names & Numbers content gate. If personalization placeholders are ON the shirt, their
     // roster columns must actually be filled. Only require the TYPES present (a numbers-only jersey needs
     // no names — mirrors the "only require what's there" nuance of the blank-SIZE blocker), and name
@@ -5752,7 +5762,7 @@ export default function DesignerCanvas({
         onOpenDesigns={() => setDesignsOpen(true)}
         onBeforeLogin={prepareLoginRedirect}
         onNextStep={handleNextStep}
-        pricePerItem={pricePerItem}
+        pricePerItem={pricePerItem ?? undefined}
         onDownloadPng={isAdmin ? downloadPng : undefined}
       />
 
@@ -6156,8 +6166,11 @@ export default function DesignerCanvas({
         currentProductId={product?.id ?? null}
         allowedMethods={placeDecal?.supportedMethods ?? null}
         preferCategory={loadedTemplateRef.current?.category ?? null}
-        title={t('designer.choose_title', 'Put it on something')}
-        subtitle={t('designer.choose_subtitle', 'Pick the garment for this design. You can switch again any time from Products.')}
+        title={placeDecal ? t('designer.choose_title', 'Put it on something') : t('designer.choose_title_blank', 'Choose a product')}
+        subtitle={placeDecal
+          ? t('designer.choose_subtitle', 'Pick the garment for this design. You can switch again any time from Products.')
+          : t('designer.choose_subtitle_blank', 'Pick what you want to design. You can switch any time from Products.')}
+        hint={placeDecal ? undefined : t('designer.choose_hint_blank', 'Not sure yet? Close this to start on the garment behind the list.')}
         onPick={chooseProduct}
       />
 

@@ -27,7 +27,7 @@ export type TemplateProduct = {
 }
 
 export default function ProductPickerModal({
-  open, onClose, onPick, excludeProductId, subtitle, preferCategory, mode = 'switch', title, currentProductId, allowedMethods,
+  open, onClose, onPick, excludeProductId, subtitle, preferCategory, mode = 'switch', title, currentProductId, allowedMethods, hint,
 }: {
   open: boolean
   onClose: () => void
@@ -39,6 +39,7 @@ export default function ProductPickerModal({
   title?: string // header override (choose mode: "Put it on something")
   currentProductId?: string | null // choose mode: the garment on screen — kept in the list, tagged, first
   allowedMethods?: string[] | null // choose mode: only garments offering one of these print methods
+  hint?: string // choose mode: footer hint override (a blank entry has no design behind the list)
 }) {
   const [products, setProducts] = useState<TemplateProduct[]>([])
   const [loading, setLoading] = useState(true)
@@ -171,7 +172,7 @@ export default function ProductPickerModal({
           )}
           {choose && (
             <p className="mt-3 shrink-0 text-[11px] leading-snug text-gray-400">
-              {t('designer.choose_hint', 'Your design is already on the garment behind this list. Keep it, or pick another garment.')}
+              {hint ?? t('designer.choose_hint', 'Your design is already on the garment behind this list. Keep it, or pick another garment.')}
             </p>
           )}
         </div>

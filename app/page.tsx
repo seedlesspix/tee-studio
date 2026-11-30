@@ -1,86 +1,22 @@
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import { CustomerAuthButton } from "./components/CustomerAuthButton";
 
-// Grab 'n Go deep links (2026-10-16): the Shopify theme may link to the site ROOT with ?design=T2491
-// (optionally &garment=3001&color=Black). Forward every such link to the designer with its query
-// intact — the designer owns the resolution (see app/lib/deepLink.ts). Plain visits still get this page.
+// There is no landing page: create.tshirtdeli.com IS the designer. Every visit to the root goes straight to
+// /designer with its query intact (pre-launch review D-1, 2026-11-30 — the root used to show the Next.js
+// starter page, and the store's FAQ links customers here). A bare visit opens the default garment with the
+// product picker; the Grab 'n Go deep links (?design=T2491, optionally &garment=3001&color=Black, 2026-10-16)
+// keep working because the designer owns their resolution (app/lib/deepLink.ts). A server redirect (307) adds
+// no history entry, so browser Back from the designer returns to wherever the customer came from.
 export default async function Home({
   searchParams,
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = (await searchParams) ?? {};
-  if (typeof params.design === "string" && params.design.trim()) {
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) {
-      if (typeof v === "string") qs.set(k, v);
-      else if (Array.isArray(v) && typeof v[0] === "string") qs.set(k, v[0]);
-    }
-    redirect(`/designer?${qs.toString()}`);
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === "string") qs.set(k, v);
+    else if (Array.isArray(v) && typeof v[0] === "string") qs.set(k, v[0]);
   }
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <div className="w-full max-w-3xl px-16 pt-4 flex justify-end">
-        <CustomerAuthButton />
-      </div>
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+  const q = qs.toString();
+  redirect(q ? `/designer?${q}` : "/designer");
 }

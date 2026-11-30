@@ -31,7 +31,7 @@ tee-studio/
 │
 ├── app/
 │   ├── layout.tsx                    # Root layout with custom fonts
-│   ├── page.tsx                      # Landing page (boilerplate)
+│   ├── page.tsx                      # Root → 307 redirect to /designer (query preserved); no landing page
 │   ├── globals.css                   # Tailwind + @font-face declarations
 │   │
 │   ├── designer/
@@ -320,7 +320,7 @@ trusting a read, ask "what does this surface refuse to show me?"
 
 ### Missing Infrastructure
 - **Empty types directory**: No shared types or interfaces
-- **Boilerplate landing page**: `app/page.tsx` still shows default Next.js template
+- ~~**Boilerplate landing page**~~: ✅ Resolved 2026-11-30 (pre-launch review D-1) — `app/page.tsx` is a 307 redirect to `/designer` with the query preserved, and a bare `/designer` (no product / design / restore) resolves the default garment and opens the "Choose a product" picker instead of an empty canvas. The hardcoded `$18.00` price fallback is gone: no price shows until the Shopify variant resolves.
 - **No environment validation**: Missing `.env.local` documentation or runtime validation
 - **No testing setup**: No Jest, Vitest, or testing libraries configured
 - ~~**Partial migration history**~~: ✅ Resolved 2026-05-01 — all 9 prior migrations backfilled from `supabase_migrations.schema_migrations` into `supabase/migrations/`. Going-forward workflow + hard approval rule documented in the "Database migrations" section above.
@@ -658,7 +658,7 @@ routed to a later phase. Logged here so they aren't rediscovered from scratch.
      system; retire the hardcoded `layout.tsx`/`globals.css` font declarations. ~1 d.
   4. Categorize during the same admin pass (Font Categories); **fix/remove broken
      files** like the malformed **`Univers-Condensed-Sans alot.ttf`** (the
-     console-error font, `globals.css:266`) — a proper admin handles add + repair.
+     console-error font; **repaired in place 2026-11-30**, see "Font files repaired" below) — a proper admin handles add + repair.
   **Rough sizing: a real SUB-PROJECT, ~4–7 dev-days** (infra + upload/serve +
   name-stable migration + one-source refactor + per-font verification) — NOT a
   trivial addition; the migration-without-breaking-saved-designs is what makes it
@@ -681,6 +681,19 @@ routed to a later phase. Logged here so they aren't rediscovered from scratch.
       this is the pick-a-font experience, distinct from the selected-font swatch
       already shipped in the N&N styling section (that shows the *chosen* font+color;
       keep it). Home = Font Categories/picker work.
+- **Font files repaired in place (2026-11-30, pre-launch review D-12).** Two of the 37 managed font files
+  were rejected by Chrome's OpenType sanitizer (OTS) and silently fell back to a default font in the picker
+  AND on the canvas — while the cut engine (opentype.js) parsed them fine, so the preview and the print
+  disagreed: **Exotic** (embroidery; `cmap` language id 1, must be 0) and **Univers** (print; `OS/2`
+  fsSelection bits 8/9 set on a v0 table + a corrupt `kern` table — the old `Univers-Condensed-Sans alot.ttf`).
+  Chrome reports both as "A network error occurred", which is why they looked like missing files. Repaired
+  with fontTools, **family names byte-stable**, and uploaded over the same bucket paths (`fonts/Exotic.ttf`,
+  `fonts/Univers.ttf`; no DB change, saved designs keep resolving). Originals kept at `fonts/_originals/`.
+  Univers lost its kerning pairs (minor). All 58 fonts verified via `FontFace.load()` in headless Chrome.
+  **Still true:** `FontProvider.tsx` swallows load rejections, so a broken file is invisible until a tester
+  notices — a "Verify fonts" check on `/admin/fonts` is the cheap insurance (Batch 5 candidate). **Never
+  delete a `designer_fonts` row to "fix" a font**: saved designs reference `fontFamily` by name and the
+  server cut path (`fontBuffer.ts`) throws for a missing row → cut-file generation fails for those orders.
 - **Product template print areas: pixels vs. percentages (Phase 3 reconcile).**
   The current designer reads print areas in **percentages** from a Shopify
   metafield (`designer.print_area` → `xPct/yPct/widthPct/heightPct`). The new
@@ -976,6 +989,13 @@ placed through **`handleClipartSelect` — the exact path as tapping it in the A
 sell-through capture for free). The `design`/`garment` params are then **stripped from the
 address** (same trick as `?restore=`) so a refresh never places a second copy; placement also
 never happens over restored content, and is skipped alongside `design_id` / `restore`.
+
+**Bare entry = same resolver (2026-11-30, pre-launch review D-1).** `/designer` with no `product_id`,
+`design_id`, `restore` or `design` (and the site root, which 307s to `/designer` with the query preserved)
+resolves through `GET /api/deep-link` with no params → the default garment + the picker, worded for a blank
+start ("Choose a product" / `designer.choose_*_blank` strings, no design behind the list). The picker lists
+every live garment (no art → no method filter). No `$18` fallback price: the bar shows nothing until the
+Shopify variant resolves, and Next Step refuses (`designer.price_pending`) while the price is null.
 
 **Default garment = first active template in the admin's picker order** (`sort_order`, ties →
 oldest; decision 4). **Compatibility (decision 6):** the resolver and the picker's `choose`
