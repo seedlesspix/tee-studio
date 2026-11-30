@@ -6,6 +6,7 @@ import MyUploadsPanel, { type UploadItem } from './MyUploadsPanel'
 import FontPicker from './FontPicker'
 import ClampedNumberInput from './ClampedNumberInput'
 import { useT } from './StringsProvider'
+import { format } from '../lib/uiStrings'
 
 // SelectionPanel — the designer's LEFT TOOL PANEL BODY (Text / Upload / Clipart).
 //
@@ -60,6 +61,8 @@ type SelectionPanelProps = {
     curveAmount: number
     setCurveAmount: Dispatch<SetStateAction<number>>
     lockCurve?: boolean // hat-back: arc is template-locked, so the whole Curve control is hidden
+    textInches: { w: number; h: number } | null // D-20: the selected text's printed size (null = template has no inches)
+    wrapNote: string | null // D-19: "wrapped to N lines to fit" when the designer broke a line the customer didn't type
     textIsMultiline: boolean
     textAlign: string
     handleTextAlign: (align: 'left' | 'center' | 'right' | 'justify') => void
@@ -121,7 +124,7 @@ export default function SelectionPanel({
   const {
     textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText,
     dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview,
-    fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor,
+    fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor, textInches, wrapNote,
     textDirection, setTextDirection, curveAmount, setCurveAmount, lockCurve, textIsMultiline,
     textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic,
     isUppercase, setIsUppercase,
@@ -164,6 +167,9 @@ export default function SelectionPanel({
                     </p>
                   )}
                 </div>
+                {wrapNote && (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 leading-relaxed">{wrapNote}</p>
+                )}
                 {/* Embroidery hides the Upload tool on purpose (raster can't be stitched) — say so here, where the
                     customer is working, instead of leaving a silent gap (pre-launch review D-40). */}
                 {printMethod === 'embroidery' && (
@@ -209,6 +215,12 @@ export default function SelectionPanel({
                     <input type="range" min={8} max={200} value={fontSize}
                       onChange={e => setFontSize(Number(e.target.value))}
                       className="w-full mt-1 accent-[#dd3333]" />
+                    {/* The number is canvas px — say what it means on the shirt (D-20). */}
+                    {textInches && (
+                      <p className="mt-1 text-right text-[10px] text-gray-500">
+                        {format(t('designer.text.size_inches', '≈ {w} × {h} in on the garment'), { w: textInches.w.toFixed(1), h: textInches.h.toFixed(1) })}
+                      </p>
+                    )}
                   </div>
                 )}
                 <div>
@@ -381,7 +393,7 @@ export default function SelectionPanel({
                     {t('designer.upload.drop_here', 'Drop image here')}<br />
                     <span className="text-xs opacity-60">{t('designer.upload.formats', 'JPG · PNG · SVG · AI · PSD · PDF')}</span>
                   </span>
-                  <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,application/pdf,.pdf,.svg,.png,.jpg,.jpeg,.webp,.ai,.psd" onChange={handleImageUpload} disabled={!uploadRightsOk} className="hidden" />
+                  <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/heic,image/heif,application/pdf,.pdf,.svg,.png,.jpg,.jpeg,.webp,.ai,.psd,.heic,.heif" onChange={handleImageUpload} disabled={!uploadRightsOk} className="hidden" />
                 </label>
                 <p className="mt-1.5 text-[11px] text-gray-500 leading-snug">{uploadGuidance}</p>
                 {/* A selected upload — image-editing tools (Phase 5) + Delete, ABOVE the uploads

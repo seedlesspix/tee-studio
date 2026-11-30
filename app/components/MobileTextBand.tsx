@@ -5,6 +5,7 @@ import { AlignLeft, AlignCenter, AlignRight, AlignJustify, MoveHorizontal, MoveV
 import MobileAlignRow from './MobileAlignRow'
 import ClampedNumberInput from './ClampedNumberInput'
 import { useT } from './StringsProvider'
+import { format } from '../lib/uiStrings'
 
 // MobileTextBand — BLOCKER-2 mobile rework, Stage 2. The Text tool's controls laid
 // out for the compact bottom band, ImprintNext-style: a sub-tool row
@@ -45,7 +46,7 @@ export default function MobileTextBand({
     dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview,
     fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight,
     textColor, setTextColor, textDirection, setTextDirection,
-    curveAmount, setCurveAmount, lockCurve, textIsMultiline, textAlign, handleTextAlign,
+    curveAmount, setCurveAmount, lockCurve, textIsMultiline, textAlign, handleTextAlign, textInches, wrapNote,
     isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase,
   } = text
 
@@ -108,6 +109,7 @@ export default function MobileTextBand({
               placeholder={t('designer.text.type_placeholder', 'Type something…  ↵ for a new line')}
               className="min-h-0 flex-1 w-full resize-none rounded border border-gray-200 bg-gray-100 px-3 py-2 text-base leading-snug text-gray-900 outline-none focus:border-[#dd3333]"
             />
+            {wrapNote && <p className="text-[11px] leading-snug text-amber-800">{wrapNote}</p>}
             {selectedObjectType === 'text' && (
               <button
                 onClick={startNewText}
@@ -188,6 +190,11 @@ export default function MobileTextBand({
                 onChange={e => setFontSize(Number(e.target.value))}
                 className="w-full accent-[#dd3333]"
               />
+              {textInches && (
+                <p className="text-right text-[10px] text-gray-500">
+                  {format(t('designer.text.size_inches', '≈ {w} × {h} in on the garment'), { w: textInches.w.toFixed(1), h: textInches.h.toFixed(1) })}
+                </p>
+              )}
             </div>
             {/* Letter Spacing — parity with desktop (works on curved text too) */}
             <div className="flex flex-col gap-1">

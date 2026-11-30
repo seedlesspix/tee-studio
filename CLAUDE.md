@@ -441,6 +441,19 @@ trusting a read, ask "what does this surface refuse to show me?"
   routes through `bandSelectTab('text')` and focuses the box inside the tap. D-54: the sleeve pill row wraps
   inside the viewport. D-51: Log in / Save Design never wrap; the header's right cluster keeps its natural
   width on desktop. Garment swatches carry `title`/`aria-label` (they had no accessible name).
+- **Pre-launch review Batch 5b — UX polish (SHIPPED 2026-11-30).** D-34: every designer `alert()` (26) now
+  goes through `notify()` → the `Notice` strip (`app/components/Notice.tsx`, amber, auto-hides, ✕; never red);
+  the order page's post-cart warnings use its on-page error block. The three `window.confirm` decisions
+  (method switch, clear-all, cart-line replace) are still native dialogs — a decision needs a real dialog, parked.
+  D-32: HEIC/HEIF go through the same Cloudinary `f_png` conversion as AI/PSD (`cloudinaryFormats`; the PNG
+  rendition IS the bench's cut source, so no `_cutFromDifferentSource` flag); both accept lists + the formats
+  string list HEIC. iOS already converted HEIC to JPEG for a file input that omitted it, so this mostly serves
+  desktop/AirDropped and Android HEIC. **Not yet verified with a real .heic** (no fixture here) — one iPhone
+  test wanted. The 10 MB cap stays (Cloudinary tier). D-20: the Size number is canvas px; the panels now show
+  "≈ w × h in on the garment" for the selected text (`textInchesFor`: placed px ÷ box px × the template's
+  inches — the low-res math; nothing shown for legacy metafield products). D-19: when `reWrapText` breaks a line
+  the customer didn't type, the panels show "Wrapped to N lines to fit…" (`wrapNoteFor`: rendered lines vs
+  typed paragraphs). Both cues ride `refreshLowRes` (selection) plus an effect declared after the push effects.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

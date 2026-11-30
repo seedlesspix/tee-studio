@@ -12,6 +12,7 @@ import { isDarkHex, defaultInk, svgFillColors, shouldRecolorArtForDarkGarment } 
 import { cascadeSpawn, fitFactor } from '../lib/spawn'
 import { displayMockupUrl } from '../lib/mockupDisplay'
 import { orderedSizeKeys, reorderQuantities } from '../lib/sizes'
+import Notice, { type NoticeState } from './Notice'
 import CanvasStage from './CanvasStage'
 import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
@@ -487,6 +488,15 @@ export default function DesignerCanvas({
   // physical placement (so we can render it at true print scale), and the payload for the open modal.
   // Availability is set alongside the low-res warning in refreshLowRes; the modal recomputes fresh on click.
   const [printPreviewAvailable, setPrintPreviewAvailable] = useState(false)
+  // Text cues (pre-launch review): the selected text's printed size in inches (D-20) and a "wrapped to fit"
+  // note when reWrapText added line breaks the customer didn't type (D-19). Both follow the selection.
+  const [textInches, setTextInches] = useState<{ w: number; h: number } | null>(null)
+  const [wrapNote, setWrapNote] = useState<string | null>(null)
+  // On-page notice (D-34) — every former notify() in the designer goes through notify(); the Notice component
+  // at the root renders + auto-hides it. Keyed so a repeated message restarts the timer.
+  const [notice, setNotice] = useState<NoticeState>(null)
+  const notify = useCallback((text: string) => setNotice({ id: Date.now(), text }), [])
+  const closeNotice = useCallback(() => setNotice(null), [])
   const [printPreview, setPrintPreview] = useState<PrintPreviewData | null>(null)
   // Upload-image editing (Phase 5): eyedropper mode for Remove-a-Color, its tolerance, a busy
   // flag so the tool buttons disable while a pixel op + re-upload runs, a LIVE-PREVIEW state
@@ -3141,11 +3151,43 @@ export default function DesignerCanvas({
       cutEligible: !obj._cutFromDifferentSource,
     }
   }
-  // Single writer for both upload-derived panel cues. refreshLowRes(null) clears both (used on deselect).
+  // The selected text's size on the garment, in inches (D-20): placed canvas px ÷ print-box px × the box's
+  // physical inches — the same math as the low-res warning and the bench. null when the template carries no
+  // inches (legacy metafield products) — the panel then shows nothing rather than a guess.
+  const textInchesFor = (obj: any): { w: number; h: number } | null => {
+    if (!obj || !(obj.type === 'i-text' || obj.type === 'textbox' || obj._isCurvedText)) return null
+    const bounds = getPrintAreaBounds()
+    const snap = shirtViewRef.current === 'back' ? printAreaBackSnapRef.current : printAreaFrontSnapRef.current
+    if (!bounds || !snap) return null
+    const w = placedInches(obj.getScaledWidth?.() || 0, bounds.right - bounds.left, Number(snap.width_in) || 0)
+    const h = placedInches(obj.getScaledHeight?.() || 0, bounds.bottom - bounds.top, Number(snap.height_in) || 0)
+    return w > 0 && h > 0 ? { w, h } : null
+  }
+  // "Wrapped to fit" cue (D-19): reWrapText breaks a line the customer never typed when the text is too wide
+  // for the print box (then shrinks). Compare the rendered lines with the typed paragraphs.
+  const wrapNoteFor = (obj: any): string | null => {
+    if (!obj || !(obj.type === 'i-text' || obj.type === 'textbox')) return null
+    const lines = String(obj.text || '').split('\n').length
+    const paragraphs = String(obj._originalText || '').split('\n').length
+    if (lines <= paragraphs) return null
+    return format(t('designer.text.wrap_note', 'Wrapped to {lines} lines to fit the print area — press Enter where you want your own line breaks, or make the text smaller.'), { lines: String(lines) })
+  }
+  // Single writer for the selection-driven panel cues. refreshLowRes(null) clears them all (used on deselect).
   const refreshLowRes = (obj: any) => {
     setLowResWarning(lowResMessageFor(obj))
     setPrintPreviewAvailable(printPreviewDataFor(obj) != null)
+    setTextInches(textInchesFor(obj))
+    setWrapNote(wrapNoteFor(obj))
   }
+  // Re-derive the text cues after every knob / typing change — declared AFTER the push effects, so it runs
+  // once they have re-wrapped the selected text in the same commit.
+  useEffect(() => {
+    const active = fabricCanvasRef.current?.getActiveObject()
+    if (!active) return
+    setTextInches(textInchesFor(active))
+    setWrapNote(wrapNoteFor(active))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fontSize, selectedFont, isBold, isItalic, isUppercase, letterSpacing, lineHeight, textDirection, textInput, canvasObjectCount])
   // Open the modal from the panel button — recompute from the LIVE active object so the placed size is
   // current (it may have been resized since the last refresh).
   const openPrintSizePreview = () => {
@@ -3562,7 +3604,7 @@ export default function DesignerCanvas({
     try { handleMethodSwitchInner(m) }
     catch (e) {
       console.error('[designer] method switch failed', e)
-      alert(t('notify.method_switch_failed', "Couldn't switch the method — please try again."))
+      notify(t('notify.method_switch_failed', "Couldn't switch the method — please try again."))
     }
   }
   const handleMethodSwitchInner = (m: string) => {
@@ -3949,7 +3991,7 @@ export default function DesignerCanvas({
         },
       ]
     } catch {
-      alert(t('designer.upload_add_failed', 'Could not add that image. Please try again.'))
+      notify(t('designer.upload_add_failed', 'Could not add that image. Please try again.'))
     }
   }
 
@@ -3964,7 +4006,7 @@ export default function DesignerCanvas({
     // immediately and we never store an absent/damaged original.
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
       const mb = (file.size / (1024 * 1024)).toFixed(1)
-      alert(format(
+      notify(format(
         t('notify.file_too_large', "That file is {size} MB, but the largest we can upload here is {max} MB.\n\nPlease upload a smaller version — or email the original file to us at {email} and we'll add it to your order."),
         { size: mb, max: MAX_UPLOAD_MB, email: SUPPORT_EMAIL },
       ))
@@ -3980,12 +4022,15 @@ export default function DesignerCanvas({
     // (security), so f_png would fail regardless of plan. Not advertised; if one still slips in
     // (e.g. drag-dropped), send the customer to the email valve instead of a broken upload.
     if (ext === 'eps') {
-      alert(format(t('notify.eps_unsupported', "We can't process EPS files here — please email the file to us at {email} and we'll add it to your order."), { email: SUPPORT_EMAIL }))
+      notify(format(t('notify.eps_unsupported', "We can't process EPS files here — please email the file to us at {email} and we'll add it to your order."), { email: SUPPORT_EMAIL }))
       return
     }
-    const cloudinaryFormats = ['ai', 'psd']
+    // AI/PSD (vector/layered → PNG rendition) and HEIC/HEIF (iPhone photos; Chrome and Android can't decode
+    // them in the browser, Cloudinary can — D-32, 2026-11-30). Same delivery-time f_png transformation.
+    const cloudinaryFormats = ['ai', 'psd', 'heic', 'heif']
+    const isRasterConvert = ext === 'heic' || ext === 'heif'
 
-    // AI, PSD — upload to Cloudinary which converts them to PNG (a real wait -> show the spinner)
+    // AI, PSD, HEIC — upload to Cloudinary which converts them to PNG (a real wait -> show the spinner)
     if (cloudinaryFormats.includes(ext)) {
       setImageEditBusy(true)
       try {
@@ -4019,7 +4064,8 @@ export default function DesignerCanvas({
         // Cut-preview parity: the bench cuts from the RAW vector (originalUrl), not this PNG rendition, so
         // a potrace of the PNG would NOT match the produced cut. Flag it so the cut-edge preview is
         // suppressed (Lens 2) — the print-size preview (Lens 1) still works on the PNG. See printPreviewDataFor.
-        ;(img as any)._cutFromDifferentSource = true
+        // A converted HEIC is a plain raster: the PNG rendition IS what the bench cuts from, so no flag.
+        ;(img as any)._cutFromDifferentSource = !isRasterConvert
         await placeImageOnCanvas(img, fabricCanvas)
         // Index the converted PNG in My Uploads (Cloudinary already hosts it).
         void persistUploadToLibrary({ url: pngUrl, publicId: data.public_id, fileName: file.name, fileType: 'image/png', source: 'converted', width: data.width, height: data.height, originalUrl, originalFormat: ext })
@@ -4030,7 +4076,7 @@ export default function DesignerCanvas({
           name: file.name, url: pngUrl, type: 'image/png', originalUrl, originalFormat: ext,
         }]
       } catch (err: any) {
-        alert(format(t('notify.convert_failed', "We couldn't process your {ext} file: {error}\n\nPlease try a different file, or email the original to us at {email} and we'll add it to your order."), { ext: ext.toUpperCase(), error: err.message, email: SUPPORT_EMAIL }))
+        notify(format(t('notify.convert_failed', "We couldn't process your {ext} file: {error}\n\nPlease try a different file, or email the original to us at {email} and we'll add it to your order."), { ext: ext.toUpperCase(), error: err.message, email: SUPPORT_EMAIL }))
       } finally {
         setImageEditBusy(false)
       }
@@ -4088,9 +4134,9 @@ export default function DesignerCanvas({
         if (pageCount > 1) notices.push(format(t('notify.pdf_multipage', 'Your PDF has {pages} pages — only page 1 was added to the design. If you need a different page, please upload just that page.'), { pages: pageCount }))
         if (uploaded && !original) notices.push(format(t('notify.pdf_original_lost', "We added your design, but couldn't save the original PDF at full quality for production. Please email the original to us at {email} and we'll attach it to your order."), { email: SUPPORT_EMAIL }))
         if (!uploaded) notices.push(format(t('notify.pdf_save_failed', "We couldn't save your PDF upload — please try again, or email the file to us at {email}."), { email: SUPPORT_EMAIL }))
-        if (notices.length) alert(notices.join('\n\n'))
+        if (notices.length) notify(notices.join('\n\n'))
       } catch (err) {
-        alert(t('designer.pdf_load_failed', 'Could not load PDF. Make sure it is a valid PDF file.'))
+        notify(t('designer.pdf_load_failed', 'Could not load PDF. Make sure it is a valid PDF file.'))
       } finally {
         setImageEditBusy(false)
       }
@@ -4284,7 +4330,7 @@ export default function DesignerCanvas({
       img._editIdx = img._editHist.length - 1
       setEditHistTick(t => t + 1)
     } catch {
-      alert(t('designer.image_edit_failed', "We couldn't edit this image — it may be blocked by the source server. Try re-uploading it, then edit."))
+      notify(t('designer.image_edit_failed', "We couldn't edit this image — it may be blocked by the source server. Try re-uploading it, then edit."))
     } finally {
       setImageEditBusy(false)
     }
@@ -4308,7 +4354,7 @@ export default function DesignerCanvas({
     const img: any = fabricCanvas?.getActiveObject()
     if (!img || String(img.type).toLowerCase() !== 'image') return
     let imgData: ImageData | null = null
-    try { imgData = elementToImageData(img.getElement()) } catch { alert(t('designer.image_read_failed', "We couldn't read this image (it may be blocked by the source server). Try re-uploading it.")); return }
+    try { imgData = elementToImageData(img.getElement()) } catch { notify(t('designer.image_read_failed', "We couldn't read this image (it may be blocked by the source server). Try re-uploading it.")); return }
     if (!imgData) return
     knockoutWhiteFromEdges(imgData.data, imgData.width, imgData.height, 40)
     await applyEditedImage(img, imageDataToPngDataUrl(imgData))
@@ -4322,7 +4368,7 @@ export default function DesignerCanvas({
     // Send the image's HOSTED Cloudinary URL — the provider fetches it itself. Never ship the bytes:
     // Vercel caps this function's request+response at ~4.5MB and any real phone photo exceeds it.
     const src = String(img._uploadSrc || '')
-    if (!/^https?:\/\//.test(src)) { alert(t('designer.removebg_wait', 'Please wait a moment for the upload to finish (or re-upload the image), then try Remove Background again.')); return }
+    if (!/^https?:\/\//.test(src)) { notify(t('designer.removebg_wait', 'Please wait a moment for the upload to finish (or re-upload the image), then try Remove Background again.')); return }
     setImageEditBusy(true)
     try {
       const res = await fetch('/api/remove-bg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageUrl: src }) })
@@ -4331,12 +4377,12 @@ export default function DesignerCanvas({
         const text = await res.text().catch(() => '')
         let msg = ''
         try { msg = JSON.parse(text)?.error || '' } catch { /* not JSON */ }
-        alert(msg || (format(t('notify.bg_removal_failed', 'Background removal failed (HTTP {status}).'), { status: res.status }) + (text ? ` — ${text.slice(0, 140)}` : '')))
+        notify(msg || (format(t('notify.bg_removal_failed', 'Background removal failed (HTTP {status}).'), { status: res.status }) + (text ? ` — ${text.slice(0, 140)}` : '')))
         return
       }
       if (ct.includes('application/json')) {
         const data = await res.json().catch(() => ({} as { url?: string }))
-        if (!data?.url) { alert(t('designer.removebg_no_image', 'Background removal returned no image.')); return }
+        if (!data?.url) { notify(t('designer.removebg_no_image', 'Background removal returned no image.')); return }
         await applyEditedImage(img, data.url, undefined, { preserveSize: true }) // cutout already re-hosted on Cloudinary; keep on-shirt size
       } else if (ct.includes('image')) {
         const blob = await res.blob()
@@ -4346,10 +4392,10 @@ export default function DesignerCanvas({
         await applyEditedImage(img, resultUrl, undefined, { preserveSize: true })
       } else {
         const text = await res.text().catch(() => '')
-        alert(t('designer.removebg_unexpected', 'Background removal returned an unexpected response.') + (text ? ` — ${text.slice(0, 140)}` : ''))
+        notify(t('designer.removebg_unexpected', 'Background removal returned an unexpected response.') + (text ? ` — ${text.slice(0, 140)}` : ''))
       }
     } catch (e: any) {
-      alert(format(t('notify.bg_removal_error', 'Background removal error: {error}'), { error: e?.message || e }))
+      notify(format(t('notify.bg_removal_error', 'Background removal error: {error}'), { error: e?.message || e }))
     } finally { setImageEditBusy(false) }
   }
 
@@ -4380,7 +4426,7 @@ export default function DesignerCanvas({
       const local = util.transformPoint(pointer, util.invertTransform(img.calcTransformMatrix()))
       const nx = local.x + img.width / 2, ny = local.y + img.height / 2 // -> natural pixel coords
       let original: ImageData | null = null
-      try { original = elementToImageData(img.getElement()) } catch { alert(t('designer.image_read_failed', "We couldn't read this image (it may be blocked by the source server). Try re-uploading it.")); setEyedropperActive(false); return }
+      try { original = elementToImageData(img.getElement()) } catch { notify(t('designer.image_read_failed', "We couldn't read this image (it may be blocked by the source server). Try re-uploading it.")); setEyedropperActive(false); return }
       if (!original) { setEyedropperActive(false); return }
       colorPreviewRef.current = { obj: img, original, originalSrc: img.getSrc?.() ?? img._element?.src ?? '', pickedColor: sampleColorAt(original, nx, ny) }
       setEyedropperActive(false)
@@ -5190,7 +5236,7 @@ export default function DesignerCanvas({
       } catch (err) { console.error('[designer] switch snapshot failed:', err) }
       // If we couldn't snapshot the in-progress design, DON'T navigate away — that would silently lose
       // the customer's work. Keep them on the current garment and let them retry.
-      if (!draftId) { alert(t('designer.switch_failed', "Couldn't switch products just now — please try again.")); return }
+      if (!draftId) { notify(t('designer.switch_failed', "Couldn't switch products just now — please try again.")); return }
       params.set('design_id', draftId)
       params.set('refit', '1')
       if (selectedColor) params.set('color', selectedColor)
@@ -5244,7 +5290,7 @@ export default function DesignerCanvas({
   const handleSaveDesign = async (): Promise<{ restoreUrl: string } | null> => {
     const state = snapshotDesignState()
     if (!state) {
-      alert(t('designer.save_empty', 'Please add a design before saving. Add text, clipart, or upload an image.'))
+      notify(t('designer.save_empty', 'Please add a design before saving. Add text, clipart, or upload an image.'))
       return null
     }
     const pngFront = await exportFrontThumbnail(crypto.randomUUID())
@@ -5457,7 +5503,7 @@ export default function DesignerCanvas({
           zoneGarmentUrl(shirtView, selectedColor, colorImageMap) || undefined,
           zoneOverlayUrl(shirtView, selectedColor) || undefined,
         )
-        if (!blob) { alert(t('designer.download_png_failed', "Couldn't build the PNG — try again.")); return }
+        if (!blob) { notify(t('designer.download_png_failed', "Couldn't build the PNG — try again.")); return }
         href = URL.createObjectURL(blob)
       } else {
         // Transparent: lift any canvas background for the export, then put it back.
@@ -5472,7 +5518,7 @@ export default function DesignerCanvas({
       document.body.appendChild(a); a.click(); a.remove()
     } catch (e) {
       console.error('[designer] download png failed:', e)
-      alert(t('designer.download_png_failed', "Couldn't build the PNG — try again."))
+      notify(t('designer.download_png_failed', "Couldn't build the PNG — try again."))
     } finally {
       const url = href
       if (url && url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 10_000)
@@ -5492,13 +5538,13 @@ export default function DesignerCanvas({
     // Content check across EVERY zone (front/back + sleeves/hat), not just front/back — a sleeve-only
     // design must pass.
     if (!canvas || !zones.some(z => zoneHasContent(z))) {
-      alert(t('designer.next_empty', 'Please add a design before continuing. Add text, clipart, or upload an image.'))
+      notify(t('designer.next_empty', 'Please add a design before continuing. Add text, clipart, or upload an image.'))
       return
     }
     // No resolved Shopify variant → no price yet (product still loading, or no variant for this color/size).
     // Never save an order row without a real price.
     if (pricePerItem == null) {
-      alert(t('designer.price_pending', "The product's price hasn't loaded yet — give it a moment and try again."))
+      notify(t('designer.price_pending', "The product's price hasn't loaded yet — give it a moment and try again."))
       return
     }
     // Item 31 — Names & Numbers content gate. If personalization placeholders are ON the shirt, their
@@ -5521,7 +5567,7 @@ export default function DesignerCanvas({
       if (missing.length) {
         const fields = missing.length === 1 ? missing[0]
           : missing.slice(0, -1).join(', ') + ' ' + t('designer.and', 'and') + ' ' + missing[missing.length - 1]
-        alert(format(t('designer.nn_empty_roster', 'Your Names & Numbers list has no {fields} filled in yet. Add at least one in the Names & Numbers panel before continuing.'), { fields }))
+        notify(format(t('designer.nn_empty_roster', 'Your Names & Numbers list has no {fields} filled in yet. Add at least one in the Names & Numbers panel before continuing.'), { fields }))
         return
       }
     }
@@ -5535,7 +5581,7 @@ export default function DesignerCanvas({
       (o: any) => o && String(o.type).toLowerCase() === 'image' && typeof o._uploadSrc === 'string' && !/^https?:\/\//.test(o._uploadSrc),
     )
     if (uploadPending) {
-      alert(t('designer.next_upload_wait', 'Your image is still uploading — please wait a moment, then tap Next Step again. If it doesn’t finish, try re-uploading the image.'))
+      notify(t('designer.next_upload_wait', 'Your image is still uploading — please wait a moment, then tap Next Step again. If it doesn’t finish, try re-uploading the image.'))
       return
     }
     // Deselect all objects so handles don't show in preview
@@ -5566,7 +5612,7 @@ export default function DesignerCanvas({
       if (replaceLine) orderParams.set('replace_line', replaceLine) // the exact old cart line to remove
       window.location.href = `/order?${orderParams.toString()}`
     } else {
-      alert(t('designer.save_error', 'Error saving design. Please try again.'))
+      notify(t('designer.save_error', 'Error saving design. Please try again.'))
     }
   }
 
@@ -5574,7 +5620,7 @@ export default function DesignerCanvas({
   // time (desktop left aside OR mobile sheet), so its textInputRef binds to a
   // single textarea (two live copies would fight over the ref).
   // Hat-back is curved-only + the arc is template-locked, so the Curve control is hidden there.
-  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: shirtView === 'hat_back' }
+  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: shirtView === 'hat_back' }
   // ── Layers ──────────────────────────────────────────────────────────────────
   // A per-side list of everything on the shirt (FRONT-most first) for the Layers tool. Recomputed each
   // render from the live canvas; re-renders are driven by layersTick (reorder + selection), the
@@ -6311,6 +6357,9 @@ export default function DesignerCanvas({
       {/* Grab 'n Go deep link: "Put it on something" — the garment picker that opens on load so the FIRST
           decision is the garment. Lists only garments that can produce the linked design (incl. the one on
           screen, tagged); picking one places the design fresh there. */}
+      {/* On-page notice (D-34): every former notify() in the designer lands here. */}
+      <Notice notice={notice} onClose={closeNotice} />
+
       <ProductPickerModal
         open={chooseOpen}
         mode="choose"

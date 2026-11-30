@@ -9,7 +9,7 @@ import { useT } from './StringsProvider'
 //   • nothing selected → upload button + one horizontal "My Uploads" row.
 //   • an image selected → compact EDIT controls (align + Delete).
 // Align lives here now (the old top align strip was removed). Mobile-only.
-const ACCEPT = 'image/png,image/jpeg,image/svg+xml,image/webp,application/pdf,.pdf,.svg,.png,.jpg,.jpeg,.webp,.ai,.psd'
+const ACCEPT = 'image/png,image/jpeg,image/svg+xml,image/webp,image/heic,image/heif,application/pdf,.pdf,.svg,.png,.jpg,.jpeg,.webp,.ai,.psd,.heic,.heif'
 
 export default function MobileUploadBand({
   handleImageUpload,

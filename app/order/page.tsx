@@ -241,10 +241,10 @@ function OrderPage() {
       // Only the DETECTABLE failure (network reject) restores the "remove the old line yourself" note —
       // an opaque no-cors response can't reveal an HTTP error, but keepalive makes the drop-on-navigation
       // case (the common concern) moot.
-      if (removeFailed && data.warning) alert(data.warning)
+      if (removeFailed && data.warning) setError(data.warning)
     } else if (data.warning) {
       // No line key (older link / un-updated theme) — fall back to the "remove the old line yourself" note.
-      alert(data.warning)
+      setError(data.warning)
     }
     // Robust first-party hand-off: let the STORE add the item + set the cart cookie itself, via a
     // top-level form POST to /cart/add. This is the fix for the cross-subdomain cookie drop that was
