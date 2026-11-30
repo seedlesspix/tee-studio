@@ -377,7 +377,7 @@ export default function TemplatesAdmin() {
                         {/* No volume ladder = the order page shows no 6+/12+/24+ savings AND the Shopify discount
                             Function (which reads the same ladder off the checkout product) applies nothing — bulk
                             buyers pay full price while the Bulk page promises 10% at 6 (pre-launch review D-39). */}
-                        {t.is_active && !(t.volume_tiers?.length) && (
+                        {t.is_active && normalizeTiers(t.volume_tiers).length === 0 && (
                           <span
                             title="No volume tiers — this product shows no 6+/12+/24+ savings on the order page, and the Shopify discount Function has no ladder to apply, so bulk orders of it pay full price. Set the ladder in Edit."
                             className="ml-2 align-middle text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-300 whitespace-nowrap">
