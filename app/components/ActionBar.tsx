@@ -78,7 +78,9 @@ export default function ActionBar({
       </div>
       <div className="hidden lg:block text-sm text-gray-800 truncate max-w-xs text-center px-4">{productTitle}</div>
 
-      <div className="flex-1 min-w-0 flex items-center justify-end gap-3">
+      {/* Desktop: natural width (never squeezed — at 1024 px the equal-width split gave this cluster ~310 px for
+          ~550 px of controls, so "Log in" wrapped under its neighbours — D-51); the wordmark side absorbs. */}
+      <div className="flex-1 min-w-0 flex items-center justify-end gap-3 lg:flex-none lg:shrink-0">
         {/* Desktop-only controls — these live in the ☰ menu on mobile */}
         {/* Order (Denise #25a): Log in / Save Design / My Designs */}
         <div className="hidden lg:flex items-center gap-3">

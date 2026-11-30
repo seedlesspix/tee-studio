@@ -425,6 +425,22 @@ trusting a read, ask "what does this surface refuse to show me?"
   has a src (no broken-image icon); the `$18`/`?price=` price flash was removed in Batch 1. Not done: the
   designer still shows the Shopify photo on first paint and swaps to the managed mockup on the first toggle
   (`zoneMockupMapRef` isn't a dep of the sync effect) — cosmetic, parked.
+- **Pre-launch review Batch 5a — correctness polish (SHIPPED 2026-11-30).** D-15: `reflectTextObject` arms the
+  mirror guard (`reflectingRef`) ONLY when a mirrored value actually changes — when every value already matched
+  (selecting a just-created text) React bailed out, no commit cleared the guard, and the next B/I/AA click was
+  swallowed as a mirror (one toggle behind). D-16: a port ("Use on another product") keeps the SOURCE method when
+  the target supports it; the method switch is wrapped so an exception shows `notify.method_switch_failed`
+  instead of silently leaving the old highlight (the "highlight lags until text is typed" part was not
+  reproduced). D-45: `app/lib/sizes.ts` — jsonb returns `quantities` keys sorted by length then bytes ("L, M,
+  S, XL, XS, 2XL"); the N&N size dropdown and the restore path re-order to the product's Shopify sizes. D-46:
+  Number column 44 px, headers truncate, placeholders grey. D-30: the order page's Edit link carries `&color=`
+  (the product-load resolution honours it + picks the variant) and a same-product `design_id` restore applies
+  `selected_color`; the selected garment swatch ring is now WHITE (it was red, against the locked
+  red-vocabulary rule). D-35: `_uploadName` (customer filename) stamped on every upload path, persisted via
+  `CANVAS_CUSTOM_PROPS`, shown in Layers and the order-page low-res note. D-53: the on-shirt Add Text CTA
+  routes through `bandSelectTab('text')` and focuses the box inside the tap. D-54: the sleeve pill row wraps
+  inside the viewport. D-51: Log in / Save Design never wrap; the header's right cluster keeps its natural
+  width on desktop. Garment swatches carry `title`/`aria-label` (they had no accessible name).
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

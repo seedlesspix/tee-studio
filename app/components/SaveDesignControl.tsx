@@ -80,7 +80,7 @@ export default function SaveDesignControl({ onSave, loggedIn, dirty }: Props) {
       <button
         onClick={handleSave}
         disabled={status === 'saving'}
-        className={`px-3 py-1.5 rounded text-sm border transition-colors ${
+        className={`px-3 py-1.5 rounded text-sm border transition-colors whitespace-nowrap ${
           isSaved
             ? 'border-green-600 text-green-700 bg-green-50'
             : status === 'error'

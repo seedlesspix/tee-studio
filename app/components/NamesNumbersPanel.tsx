@@ -93,7 +93,7 @@ export default function NamesNumbersPanel({
   // dropdown) so they're pinned narrow — otherwise four boxes crush the name fields (Denise).
   const gridTemplate = [
     cols.name ? 'minmax(0,1.2fr)' : null,
-    cols.number ? '34px' : null,
+    cols.number ? '44px' : null, // wide enough for the "NUMBER" header (34px ran it into "SIZE" — D-46)
     cols.title ? 'minmax(0,1fr)' : null,
     '48px', // size (dropdown)
     '30px', // qty
@@ -139,25 +139,25 @@ export default function NamesNumbersPanel({
       {/* Roster table — columns mirror the placed fields (Name/Number/Title), Size + Qty always. */}
       <div className="rounded-lg border border-gray-200">
         <div className="grid gap-1 border-b border-gray-200 bg-gray-50 px-2 py-1.5 text-[10px] font-mono uppercase tracking-wide text-gray-500" style={{ gridTemplateColumns: gridTemplate }}>
-          {cols.name && <span>{t('nn.col_name', 'Name')}</span>}
-          {cols.number && <span>{t('nn.col_number', 'Number')}</span>}
-          {cols.title && <span>{t('nn.col_title', 'Title')}</span>}
-          <span>{t('nn.col_size', 'Size')}</span><span>{t('nn.col_qty', 'Qty')}</span><span />
+          {cols.name && <span className="truncate">{t('nn.col_name', 'Name')}</span>}
+          {cols.number && <span className="truncate">{t('nn.col_number', 'Number')}</span>}
+          {cols.title && <span className="truncate">{t('nn.col_title', 'Title')}</span>}
+          <span className="truncate">{t('nn.col_size', 'Size')}</span><span className="truncate">{t('nn.col_qty', 'Qty')}</span><span />
         </div>
         <div className={compact ? '' : 'max-h-[46vh] overflow-y-auto'}>
           {rows.map((r, i) => (
             <div key={i} className="grid items-center gap-1 border-b border-gray-100 px-2 py-1 last:border-b-0" style={{ gridTemplateColumns: gridTemplate }}>
               {cols.name && (
                 <input value={r.name} onChange={e => update(i, { name: e.target.value.toUpperCase() })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_name', 'SMITH')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
               )}
               {cols.number && (
                 <input value={r.number} onChange={e => update(i, { number: e.target.value })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_number', '12')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
               )}
               {cols.title && (
                 <input value={r.title} onChange={e => update(i, { title: e.target.value.toUpperCase() })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_title', 'CAPTAIN')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
               )}
               {sizes.length ? (
                 <select value={r.size} onChange={e => update(i, { size: e.target.value })}

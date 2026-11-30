@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { isDarkHex, defaultInk, svgFillColors, shouldRecolorArtForDarkGarment } from '../lib/ink'
 import { cascadeSpawn, fitFactor } from '../lib/spawn'
 import { displayMockupUrl } from '../lib/mockupDisplay'
+import { orderedSizeKeys, reorderQuantities } from '../lib/sizes'
 import CanvasStage from './CanvasStage'
 import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
@@ -207,6 +208,7 @@ const COLOR_HEX_MAP: Record<string, string> = {
 // stamp that ties a placed image back to its uploaded file — see the used-files
 // filter in saveDesignAndAddToCart.
 const CANVAS_CUSTOM_PROPS = ['_isSvg', '_originalText', '_currentColor', '_isCurvedText', '_uploadSrc',
+  '_uploadName', // the customer's original filename for an upload (Layers label, order-page low-res note) — D-35
   // Bake params for a curved-text image, so selecting it reflects the curve
   // slider + font/size/color and adjusting the curve re-bakes from its OWN values.
   '_curveAmount', '_curveFontFamily', '_curveFontSize', '_curveFill', '_curveBold', '_curveItalic', '_curveCharSpacing', '_curveUppercase',
@@ -833,6 +835,7 @@ export default function DesignerCanvas({
           const data = payload?.order as {
             canvas_json_front: string | null
             canvas_json_back: string | null
+            selected_color?: string | null // the API returns the whole row; the saved garment color is applied on a same-product edit (D-30)
             print_area_front: unknown
             print_area_back: unknown
             zones: unknown
@@ -892,6 +895,16 @@ export default function DesignerCanvas({
               const backPh = backObjs.filter((o: any) => o[NN_ROLE_PROP])
               if (backPh.length && backLTRB) layoutStackInto(backPh, backLTRB)
               backRefitPendingRef.current = null // fully re-fit eagerly — nothing deferred to a flip
+              // Keep the SOURCE method on a port when the target offers it (an embroidered hat design moved
+              // onto another hat stays embroidery); only fall back to the target's default when it can't
+              // (pre-launch review D-16: the switch looked "stuck" after "Use on another product").
+              {
+                const targetMethods = loadedTemplateRef.current?.supported_print_methods as string[] | null | undefined
+                if (data.print_method && Array.isArray(targetMethods) && targetMethods.includes(data.print_method)) {
+                  userToggledMethodRef.current = true
+                  setPrintMethod(data.print_method)
+                }
+              }
             } else {
               if (data.canvas_json_front) {
                 const frontJson = JSON.parse(data.canvas_json_front)
@@ -926,6 +939,15 @@ export default function DesignerCanvas({
             // Names & Numbers: placeholders ride back on the canvas JSON, but the ROSTER (the player
             // list) is separate state — restore it or a 15-name list is silently lost.
             if (Array.isArray(data.roster)) setRoster(data.roster as RosterEntry[])
+            // The saved garment COLOR (same-product edit only — a port re-resolves color against the target).
+            // Nothing applied it here before: the shirt showed the saved color's mockup via the image sync
+            // while the swatch ring + "Color" label kept Shopify's first option, Columbia Blue (pre-launch
+            // review D-30). The order page's Edit link now also carries ?color=, which the product-load
+            // resolution honours (and picks the matching variant); this covers a bare design_id link.
+            if (!refit && typeof data.selected_color === 'string' && data.selected_color) {
+              setSelectedColor(data.selected_color)
+              setShirtHex(COLOR_HEX_MAP[data.selected_color] || '#888')
+            }
             // Size reconcile (D2 port/switch): the customer's picked quantities were for the SOURCE
             // garment. Carry the counts for sizes the TARGET also offers (exact name), drop the rest —
             // tee→triblend (both S–3XL) keeps the order; tee→onesie (adult→baby) resets to 0. Product-load
@@ -1276,25 +1298,36 @@ export default function DesignerCanvas({
   // knobs hold the object's own values, the push effects re-apply identical
   // ones). Handles both a live IText and a curved-text baked image, which reads
   // its stamped bake params instead (the _isCurvedText branch below).
+  // The mirror guard is armed ONLY when something will actually change. When every mirrored value already
+  // equals the knob (selecting a text you just created), React bails out of the identical setStates, no commit
+  // happens, the deps-less clearing effect never runs — and the guard stayed stuck, so the NEXT real knob click
+  // (B / I / AA) was swallowed as "a mirror" and the canvas lagged one toggle behind (pre-launch review D-15).
   const reflectTextObject = (obj: any) => {
-    reflectingRef.current = true
     // Curved text is a baked image — its type/props aren't live, so read the
     // params we stamped at curve time. Only the props the curve effect uses are
     // mirrored (spacing/align/direction/case don't apply to a single arc); this
     // keeps the curve slider + font/size/color truthful, so adjusting the curve
     // re-bakes from the text's OWN values.
     if (obj._isCurvedText) {
-      setSelectedFont(obj._curveFontFamily || selectedFont)
-      setFontSize(Math.round(obj._curveFontSize || fontSize))
-      setTextColor(typeof obj._curveFill === 'string' ? obj._curveFill : textColor)
-      setIsBold(!!obj._curveBold)
-      setIsItalic(!!obj._curveItalic)
-      setLetterSpacing(Math.round((obj._curveCharSpacing || 0) / 10))
-      setIsUppercase(!!obj._curveUppercase) // reflect the AA state so a toggle re-bakes from the right base
-      setCurveAmount(obj._curveAmount ?? 0)
-      // Bind the box to the curved text's words so they can be re-typed in place (judge readability
-      // while curved) — the arc re-bakes on edit, same as adjusting its curve/spacing.
-      { const w = String(obj._originalText ?? '').replace(/\n/g, ' '); setTextInput(w); setSelectedTextPreview(w.trim()) }
+      const n = {
+        font: obj._curveFontFamily || selectedFont, size: Math.round(obj._curveFontSize || fontSize),
+        color: typeof obj._curveFill === 'string' ? obj._curveFill : textColor, bold: !!obj._curveBold, italic: !!obj._curveItalic,
+        spacing: Math.round((obj._curveCharSpacing || 0) / 10), upper: !!obj._curveUppercase, curve: obj._curveAmount ?? 0,
+        // Bind the box to the curved text's words so they can be re-typed in place (judge readability
+        // while curved) — the arc re-bakes on edit, same as adjusting its curve/spacing.
+        words: String(obj._originalText ?? '').replace(/\n/g, ' '),
+      }
+      reflectingRef.current = n.font !== selectedFont || n.size !== fontSize || n.color !== textColor || n.bold !== isBold
+        || n.italic !== isItalic || n.spacing !== letterSpacing || n.upper !== isUppercase || n.curve !== curveAmount || n.words !== textInput
+      setSelectedFont(n.font)
+      setFontSize(n.size)
+      setTextColor(n.color)
+      setIsBold(n.bold)
+      setIsItalic(n.italic)
+      setLetterSpacing(n.spacing)
+      setIsUppercase(n.upper) // reflect the AA state so a toggle re-bakes from the right base
+      setCurveAmount(n.curve)
+      setTextInput(n.words); setSelectedTextPreview(n.words.trim())
       return
     }
     const fill = typeof obj.fill === 'string' ? obj.fill : textColor
@@ -1307,16 +1340,26 @@ export default function DesignerCanvas({
     // newlines are spaces while orig's are real \n — comparing them directly never matched).
     const flatOrig = orig.replace(/\n/g, ' ')
     const uppercase = !!orig && flatOrig !== flatOrig.toUpperCase() && flat === flatOrig.toUpperCase()
-    setSelectedFont(obj.fontFamily || selectedFont)
-    setFontSize(Math.round(obj.fontSize || fontSize))
-    setTextColor(fill)
-    setLetterSpacing(Math.round((obj.charSpacing || 0) / 10))
-    setLineHeight(typeof obj.lineHeight === 'number' ? obj.lineHeight : 1.16)
-    setIsBold(obj.fontWeight === 'bold' || obj.fontWeight === 700)
-    setIsItalic(obj.fontStyle === 'italic')
-    setIsUppercase(uppercase)
-    setTextAlign(obj.textAlign === 'left' || obj.textAlign === 'right' || obj.textAlign === 'justify' ? obj.textAlign : 'center')
-    setTextDirection(obj.angle === 90 ? 'vertical' : 'horizontal')
+    const n = {
+      font: obj.fontFamily || selectedFont, size: Math.round(obj.fontSize || fontSize), color: fill,
+      spacing: Math.round((obj.charSpacing || 0) / 10), line: typeof obj.lineHeight === 'number' ? obj.lineHeight : 1.16,
+      bold: obj.fontWeight === 'bold' || obj.fontWeight === 700, italic: obj.fontStyle === 'italic', upper: uppercase,
+      align: (obj.textAlign === 'left' || obj.textAlign === 'right' || obj.textAlign === 'justify' ? obj.textAlign : 'center') as typeof textAlign,
+      direction: (obj.angle === 90 ? 'vertical' : 'horizontal') as typeof textDirection,
+    }
+    reflectingRef.current = n.font !== selectedFont || n.size !== fontSize || n.color !== textColor || n.spacing !== letterSpacing
+      || n.line !== lineHeight || n.bold !== isBold || n.italic !== isItalic || n.upper !== isUppercase || n.align !== textAlign
+      || n.direction !== textDirection || curveAmount !== 0
+    setSelectedFont(n.font)
+    setFontSize(n.size)
+    setTextColor(n.color)
+    setLetterSpacing(n.spacing)
+    setLineHeight(n.line)
+    setIsBold(n.bold)
+    setIsItalic(n.italic)
+    setIsUppercase(n.upper)
+    setTextAlign(n.align)
+    setTextDirection(n.direction)
     setCurveAmount(0)
   }
 
@@ -1766,7 +1809,8 @@ export default function DesignerCanvas({
         if (match) setSelectedVariant(match.node)
       }
       if (state.printMethod) setPrintMethod(state.printMethod)
-      if (state.quantities) setQuantities(state.quantities)
+      // jsonb hands keys back sorted by length then bytes ("L, M, S, XL, XS, 2XL") — restore Shopify order (D-45).
+      if (state.quantities) setQuantities(reorderQuantities(state.quantities, productSizesRef.current))
       if (Array.isArray(state.uploadedFiles)) uploadedFilesRef.current = state.uploadedFiles
       if (Array.isArray(state.roster)) setRoster(state.roster)
       // Land on the side that actually has content. After loadFromJSON the FRONT is on the live canvas
@@ -3512,7 +3556,16 @@ export default function DesignerCanvas({
   // Print/Embroidery toggle (embroidery mode). Changing the method re-swaps fonts/colors/pricing/print
   // area (via the printMethod effects) and hides/shows print-only tools. Step 3 wraps this with a
   // warn+convert guard when the switch would strip incompatible content (uploads, print-only text).
+  // Any exception inside the switch used to abort it INVISIBLY (the highlight stayed on the old method with
+  // no message) — D-16. Fail loudly instead; the inner function is the original body.
   const handleMethodSwitch = (m: string) => {
+    try { handleMethodSwitchInner(m) }
+    catch (e) {
+      console.error('[designer] method switch failed', e)
+      alert(t('notify.method_switch_failed', "Couldn't switch the method — please try again."))
+    }
+  }
+  const handleMethodSwitchInner = (m: string) => {
     if (!m || m === printMethod) return
     userToggledMethodRef.current = true // an in-flight product load must not clobber this choice
     const canvas = fabricCanvasRef.current
@@ -3873,6 +3926,7 @@ export default function DesignerCanvas({
       const { FabricImage } = await import('fabric')
       const img = await FabricImage.fromURL(item.url, { crossOrigin: 'anonymous' })
       ;(img as any)._uploadSrc = item.url
+      ;(img as any)._uploadName = item.fileName // the customer's filename — Layers shows this, not the hosted name (D-35)
       // Same vector guard as a fresh upload — a re-added SVG must not draw a false low-res warning.
       if (item.fileType === 'image/svg+xml' || item.url.toLowerCase().split('?')[0].endsWith('.svg')) {
         (img as any)._isVectorUpload = true
@@ -3961,6 +4015,7 @@ export default function DesignerCanvas({
         const { FabricImage } = await import('fabric')
         const img = await FabricImage.fromURL(pngUrl, { crossOrigin: 'anonymous' })
         ;(img as any)._uploadSrc = pngUrl
+        ;(img as any)._uploadName = file.name // D-35
         // Cut-preview parity: the bench cuts from the RAW vector (originalUrl), not this PNG rendition, so
         // a potrace of the PNG would NOT match the produced cut. Flag it so the cut-edge preview is
         // suppressed (Lens 2) — the print-size preview (Lens 1) still works on the PNG. See printPreviewDataFor.
@@ -4003,6 +4058,7 @@ export default function DesignerCanvas({
         const { FabricImage } = await import('fabric')
         const img = await FabricImage.fromURL(dataUrl)
         ;(img as any)._uploadSrc = dataUrl // provisional (swapped for the Cloudinary URL below) — stamped first so the low-res check runs at placement (D-28)
+        ;(img as any)._uploadName = file.name // D-35
         await placeImageOnCanvas(img, fabricCanvas)
         // Persist the rasterized page for display, AND the source PDF as the
         // original. Unlike AI/PSD/EPS (which Cloudinary receives whole), the PDF
@@ -4056,6 +4112,7 @@ export default function DesignerCanvas({
       // Stamp the source BEFORE placing: placing selects the image, which runs the low-res check, and that
       // check keys on _uploadSrc — stamping after it meant no warning until the next resize/edit (D-28).
       ;(img as any)._uploadSrc = dataUrl
+      ;(img as any)._uploadName = file.name // D-35
       await placeImageOnCanvas(img, fabricCanvas)
       // Track uploaded file for order storage. Provisionally the data URL —
       // swapped for the Cloudinary URL below once it resolves.
@@ -4955,7 +5012,10 @@ export default function DesignerCanvas({
     showGreeting: shirtView === 'front',
     // A CTA selects the tool and OPENS the mobile band (no-op on desktop); Add Text
     // also focuses the box once the band has mounted it.
-    onAddText: () => { setActiveTab('text'); setBandOpen(true); setTimeout(() => textInputRef.current?.focus(), 0) },
+    // Same path as the band's Text tab (bandSelectTab), plus a focus attempt INSIDE the tap (iOS only shows
+    // the keyboard for a focus that happens within the user gesture) and a retry once the band has mounted
+    // the box (pre-launch review D-53: the on-shirt Add Text "did nothing" on phones).
+    onAddText: () => { bandSelectTab('text'); textInputRef.current?.focus(); setTimeout(() => textInputRef.current?.focus(), 0) },
     // Upload isn't offered in embroidery (same rule as the rail's HIDDEN_FOR_EMBROIDERY) — omit the
     // greeting's Upload CTA so it can't confuse customers with an option that does nothing there.
     // Upload/Art/Names are all omitted on the hat-back (text-only zone) — same rule as railHiddenKeys.
@@ -5533,6 +5593,7 @@ export default function DesignerCanvas({
       return raw || t('designer.layer_text', 'Text')
     }
     if (o._decalName) return String(o._decalName)
+    if (typeof o._uploadName === 'string' && o._uploadName.trim()) return o._uploadName.trim()
     if (o._uploadSrc) {
       try {
         const base = decodeURIComponent(String(o._uploadSrc).split('?')[0].split('/').pop() || '')
@@ -5631,7 +5692,7 @@ export default function DesignerCanvas({
       hasName={nnFields.name}
       hasNumber={nnFields.number}
       hasTitle={nnFields.title}
-      sizes={Object.keys(quantities)}
+      sizes={orderedSizeKeys(Object.keys(quantities), productSizes)}
       selectedRole={selectedNnRole}
       preview={{
         canPreview: (nnFields.name || nnFields.number || nnFields.title) && roster.some(entryHasContent),
@@ -5803,7 +5864,7 @@ export default function DesignerCanvas({
         {otherZones.map(zonePill)}
       </div>
       {sleeveZones.length > 0 && (
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-center gap-2 px-2">
           <span className="text-[10px] font-mono uppercase tracking-widest text-gray-400">{format(t('designer.add_sleeve_label', 'Add sleeve {method}'), { method: t('method.' + printMethod, methodLabel(printMethod)).toLowerCase() })}</span>
           {sleeveZones.map(z => (
             <button key={z} onClick={() => switchView(z)}
@@ -6193,7 +6254,7 @@ export default function DesignerCanvas({
                       }
                       className={`w-8 h-8 rounded-full transition-all hover:scale-110 ${
                         selectedColor === color
-                          ? 'ring-2 ring-[#dd3333] ring-offset-2 ring-offset-[#161616]'
+                          ? 'ring-2 ring-white ring-offset-2 ring-offset-[#161616]' // selected = quiet non-red (locked red-vocabulary rule)
                           : ''
                       }`}
                     />

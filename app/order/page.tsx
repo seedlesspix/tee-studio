@@ -272,7 +272,7 @@ function OrderPage() {
   // Same URL the "Edit Design" button uses — reused for the stepper's clickable
   // "Build It" step (back to the designer with the design intact).
   const editUrl = design
-    ? `/designer?product_id=${design.shopify_product_id?.split('/').pop()}&variant_id=${design.shopify_variant_id?.split('/').pop()}&title=${encodeURIComponent(design.product_title || '')}&price=${((design.unit_price || 0) * 100).toFixed(0)}&design_id=${design.id}`
+    ? `/designer?product_id=${design.shopify_product_id?.split('/').pop()}&variant_id=${design.shopify_variant_id?.split('/').pop()}&title=${encodeURIComponent(design.product_title || '')}&price=${((design.unit_price || 0) * 100).toFixed(0)}&design_id=${design.id}${design.selected_color ? `&color=${encodeURIComponent(design.selected_color)}` : ''}`
     : undefined
 
   return (

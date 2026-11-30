@@ -231,6 +231,7 @@ export const UI_STRINGS = {
   'designer.choose_hint_blank': { default: "Not sure yet? Close this to start on the garment behind the list.", group: "Designer — General", desc: "Footer hint of the product picker on a no-product visit (the garment behind the list is the default one)." },
   'designer.price_pending': { default: "The product's price hasn't loaded yet — give it a moment and try again.", group: "Designer — General", desc: "Shown when Next Step is pressed before the product's Shopify price has resolved (no price is displayed until then)." },
   'designer.add_sleeve_label': { default: "Add sleeve {method}", group: "Designer — General", desc: "Small label before the Left/Right Sleeve pills under the garment. {method} = the method's customer name in lower case (\"print\" / \"embroidery\")." },
+  'notify.method_switch_failed': { default: "Couldn't switch the method — please try again.", group: "Designer — General", desc: "Shown if switching Print ↔ Embroidery hits an unexpected error (it used to fail silently, leaving the old method highlighted)." },
   // Staff-only Download PNG (desktop action bar; shown only to a signed-in admin).
   'designer.download_png': { default: "Download PNG", group: "Designer — General", desc: "Staff-only button in the designer's top bar (admins only; customers never see it). Opens a two-option menu." },
   'designer.download_png_hint': { default: "Staff only — customers never see this button", group: "Designer — General", desc: "Tooltip on the staff-only Download PNG button." },

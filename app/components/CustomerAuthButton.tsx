@@ -88,7 +88,7 @@ export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props
         type="button"
         onClick={startLogin}
         disabled={busy}
-        className={`inline-flex h-8 items-center rounded px-3 text-sm font-medium transition-colors disabled:opacity-60 ${anonClass}`}
+        className={`inline-flex h-8 items-center whitespace-nowrap rounded px-3 text-sm font-medium transition-colors disabled:opacity-60 ${anonClass}`}
       >
         {busy
           ? <span className="inline-flex items-center gap-1.5"><Spinner size={13} />{t('designer.auth.saving', 'Saving…')}</span>
@@ -107,7 +107,7 @@ export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props
         onClick={() => setMenuOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="inline-flex h-8 items-center gap-1 rounded border border-gray-300 bg-white px-3 text-sm font-medium text-black hover:bg-gray-50"
+        className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded border border-gray-300 bg-white px-3 text-sm font-medium text-black hover:bg-gray-50"
       >
         <span>{t('designer.auth.greeting', 'Hi,')} {displayName}</span>
         <span aria-hidden="true">▾</span>
