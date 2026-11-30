@@ -25,7 +25,7 @@ export default function AdminTabs({ isOwner = false }: { isOwner?: boolean }) {
           <Link key={tab.href} href={tab.href}
             className={`px-3 py-1.5 rounded text-xs font-mono uppercase tracking-wide transition-all ${
               active
-                ? 'bg-[#dd3333] text-white font-bold'
+                ? 'bg-brand text-white font-bold'
                 : 'text-black hover:bg-gray-100'
             }`}>
             {tab.label}

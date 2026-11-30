@@ -1,4 +1,5 @@
 'use client'
+import { BRAND_RED } from './lib/brand'
 // Root/global error boundary — the LAST resort, catches errors thrown in the root layout itself
 // (where app/error.tsx can't reach). It replaces the whole document, so it must render its own
 // <html>/<body> and CANNOT rely on the app's CSS — hence inline styles. Kept deliberately minimal.
@@ -21,7 +22,7 @@ export default function GlobalError({
             <div style={{ marginTop: 24, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button
                 onClick={() => reset()}
-                style={{ background: '#dd3333', color: '#fff', border: 0, borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
+                style={{ background: BRAND_RED, color: '#fff', border: 0, borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
               >
                 Try again
               </button>

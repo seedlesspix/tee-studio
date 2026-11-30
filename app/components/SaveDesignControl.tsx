@@ -84,8 +84,8 @@ export default function SaveDesignControl({ onSave, loggedIn, dirty }: Props) {
           isSaved
             ? 'border-green-600 text-green-700 bg-green-50'
             : status === 'error'
-              ? 'border-[#dd3333] text-[#dd3333] bg-red-50'
-              : 'border-gray-300 text-gray-800 hover:border-[#dd3333] hover:text-[#dd3333]'
+              ? 'border-brand text-brand bg-red-50'
+              : 'border-gray-300 text-gray-800 hover:border-brand hover:text-brand'
         }`}
       >
         {status === 'saving'
@@ -113,11 +113,11 @@ export default function SaveDesignControl({ onSave, loggedIn, dirty }: Props) {
               readOnly
               value={restoreUrl}
               onFocus={e => e.currentTarget.select()}
-              className="flex-1 min-w-0 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-[11px] text-gray-700 font-mono outline-none focus:border-[#dd3333]"
+              className="flex-1 min-w-0 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-[11px] text-gray-700 font-mono outline-none focus:border-brand"
             />
             <button
               onClick={copy}
-              className="px-2.5 py-1.5 rounded text-xs font-semibold bg-[#dd3333] text-white hover:bg-red-700 transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded text-xs font-semibold bg-brand text-white hover:bg-brand-dark transition-colors whitespace-nowrap"
             >
               {copied ? t('designer.save.copied', 'Copied') : t('designer.save.copy', 'Copy')}
             </button>

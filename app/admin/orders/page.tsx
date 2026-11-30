@@ -311,7 +311,7 @@ export default function OrdersAdmin() {
         <div className="p-4 border-b border-gray-200 flex flex-col gap-3">
           <input value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Search by name, email, order #..."
-            className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-black outline-none focus:border-[#dd3333] font-mono placeholder-gray-400" />
+            className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-black outline-none focus:border-brand font-mono placeholder-gray-400" />
           <div className="flex gap-1 flex-wrap">
             {[
               { key: 'all', label: `All (${orderCounts.all})` },
@@ -323,7 +323,7 @@ export default function OrdersAdmin() {
               <button key={key} onClick={() => setFilter(key)}
                 className={`px-2 py-1 rounded text-[10px] font-mono uppercase tracking-wide transition-all border ${
                   filter === key
-                    ? 'bg-[#dd3333] text-white font-bold border-[#dd3333]'
+                    ? 'bg-brand text-white font-bold border-brand'
                     : 'bg-white text-black hover:bg-gray-100 border-gray-300'
                 }`}>
                 {label}
@@ -356,7 +356,7 @@ export default function OrdersAdmin() {
             return (
               <div key={group.key} onClick={() => setSelectedKey(group.key)}
                 className={`flex gap-3 p-4 border-b border-gray-100 cursor-pointer transition-all hover:bg-gray-50 ${
-                  selectedKey === group.key ? 'bg-gray-50 border-l-2 border-l-[#dd3333]' : ''
+                  selectedKey === group.key ? 'bg-gray-50 border-l-2 border-l-brand' : ''
                 }`}>
                 {/* Thumbnails: up to two designs peek; more get a count badge */}
                 <div className="relative w-14 h-14 shrink-0">
@@ -376,7 +376,7 @@ export default function OrdersAdmin() {
                     </div>
                   ))}
                   {group.rows.length > 2 && (
-                    <span className="absolute -bottom-1 -right-1 z-20 bg-[#dd3333] text-white text-[9px] font-mono rounded-full px-1.5 py-0.5">
+                    <span className="absolute -bottom-1 -right-1 z-20 bg-brand text-white text-[9px] font-mono rounded-full px-1.5 py-0.5">
                       +{group.rows.length - 2}
                     </span>
                   )}
@@ -384,7 +384,7 @@ export default function OrdersAdmin() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1 mb-0.5">
                     {group.orderNumber ? (
-                      <span className="text-xs font-black text-[#dd3333]">
+                      <span className="text-xs font-black text-brand">
                         #{group.orderNumber}
                         {multi && <span className="ml-1 font-mono font-normal text-gray-600">· {group.rows.length} designs</span>}
                       </span>
@@ -487,7 +487,7 @@ export default function OrdersAdmin() {
                   )}
                   {first.shopify_cart_url && first.status !== 'completed' && (
                     <a href={first.shopify_cart_url} target="_blank" rel="noreferrer"
-                      className="px-3 py-1.5 rounded-full text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all">
+                      className="px-3 py-1.5 rounded-full text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all">
                       View Cart ↗
                     </a>
                   )}
@@ -511,7 +511,7 @@ export default function OrdersAdmin() {
                       )}
                       {first.customer_email && (
                         <div className="flex justify-between"><span className="text-gray-600">Email</span>
-                          <a href={`mailto:${first.customer_email}`} className="text-[#dd3333] hover:underline">{first.customer_email}</a>
+                          <a href={`mailto:${first.customer_email}`} className="text-brand hover:underline">{first.customer_email}</a>
                         </div>
                       )}
                       {first.customer_phone && (
@@ -541,7 +541,7 @@ export default function OrdersAdmin() {
                     ))}
                     <div className="border-t border-gray-200 pt-2 flex justify-between font-bold">
                       <span className="text-black">Total ({groupQty(selected)} items)</span>
-                      <span className="text-[#dd3333]">{money(groupTotal(selected))}</span>
+                      <span className="text-brand">{money(groupTotal(selected))}</span>
                     </div>
                   </div>
                 </div>
@@ -575,7 +575,7 @@ export default function OrdersAdmin() {
                           <div className="flex justify-between text-emerald-700"><span>✓ {t('admin.acknowledged_label', 'Design acknowledged')}</span><span>{new Date(row.design_acknowledged_at).toLocaleString()}</span></div>
                         )}
                         <div className="border-t border-gray-200 pt-2 flex justify-between"><span className="text-gray-600">Blank + Print</span><span>${row.unit_price} + ${row.print_charge}</span></div>
-                        <div className="flex justify-between font-bold"><span className="text-black">Total ({row.total_qty} items)</span><span className="text-[#dd3333]">${row.total_price}</span></div>
+                        <div className="flex justify-between font-bold"><span className="text-black">Total ({row.total_qty} items)</span><span className="text-brand">${row.total_price}</span></div>
                       </div>
                     </div>
 
@@ -595,7 +595,7 @@ export default function OrdersAdmin() {
                           {Object.entries(row.quantities).filter(([, qty]) => qty > 0).map(([size, qty]) => (
                             <div key={size} className="bg-white border border-gray-200 rounded-lg px-4 py-2 text-center min-w-[60px]">
                               <p className="text-xs font-mono text-gray-600">{size}</p>
-                              <p className="text-2xl font-black text-[#dd3333]">{qty}</p>
+                              <p className="text-2xl font-black text-brand">{qty}</p>
                             </div>
                           ))}
                         </div>
@@ -609,7 +609,7 @@ export default function OrdersAdmin() {
                         {row.canvas_png_front && (
                           <div>
                             <p className="text-xs font-mono text-gray-600 mb-2">FRONT PREVIEW</p>
-                            <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                            <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
                               <img src={row.canvas_png_front} alt="Front" className="w-full object-contain max-h-64" />
                             </div>
                           </div>
@@ -617,7 +617,7 @@ export default function OrdersAdmin() {
                         {row.canvas_png_back && (
                           <div>
                             <p className="text-xs font-mono text-gray-600 mb-2">BACK PREVIEW</p>
-                            <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                            <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
                               <img src={row.canvas_png_back} alt="Back" className="w-full object-contain max-h-64" />
                             </div>
                           </div>
@@ -631,7 +631,7 @@ export default function OrdersAdmin() {
                             return png ? (
                               <div key={z}>
                                 <p className="text-xs font-mono text-gray-600 mb-2">{zoneLabel(z).toUpperCase()} PREVIEW</p>
-                                <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                                <div className="bg-cream border border-gray-200 rounded-lg overflow-hidden">
                                   <img src={png} alt={zoneLabel(z)} className="w-full object-contain max-h-64" />
                                 </div>
                               </div>
@@ -651,7 +651,7 @@ export default function OrdersAdmin() {
                         <div className="mt-4 pt-3 border-t border-gray-200">
                           <p className="text-xs font-mono text-gray-600 mb-2">PRODUCTION BUNDLE</p>
                           <a href={`/api/admin/production-bundle?order=${row.id}`}
-                            className="block w-full py-2 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-[#c02020] transition-all text-center">
+                            className="block w-full py-2 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all text-center">
                             ⬇ Download production bundle (.zip)
                           </a>
                           <p className="text-[10px] text-gray-500 mt-1">OrderInfo · Cut Files (normal + mirrored) · Layout · Previews · Originals</p>
@@ -688,15 +688,15 @@ export default function OrdersAdmin() {
                                     an original exists it's the PRIMARY action. */}
                                 {f.originalUrl && (
                                   <button onClick={() => downloadFile(f.originalUrl!, f.name)}
-                                    className="px-3 py-1.5 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all whitespace-nowrap">
+                                    className="px-3 py-1.5 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all whitespace-nowrap">
                                     {downloading === f.name ? 'Downloading...' : `↓ Original${f.originalFormat ? ` (.${f.originalFormat})` : ''}`}
                                   </button>
                                 )}
                                 <button onClick={() => downloadFile(f.url, f.originalUrl ? `${f.name}.png` : f.name)}
                                   className={`px-3 py-1.5 rounded text-xs font-mono transition-all whitespace-nowrap ${
                                     f.originalUrl
-                                      ? 'bg-white text-gray-800 border border-gray-300 hover:border-[#dd3333]'
-                                      : 'bg-[#dd3333] text-white hover:bg-red-700'
+                                      ? 'bg-white text-gray-800 border border-gray-300 hover:border-brand'
+                                      : 'bg-brand text-white hover:bg-brand-dark'
                                   }`}>
                                   {f.originalUrl ? '↓ PNG' : (downloading === f.name ? 'Downloading...' : '↓ Download')}
                                 </button>

@@ -380,22 +380,22 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5 mt-6">
       <div className="flex items-center justify-between mb-1 gap-3 flex-wrap">
-        <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">Mockups</h2>
+        <h2 className="text-sm font-mono uppercase tracking-widest text-brand">Mockups</h2>
         <div className="flex items-center gap-3">
           <span className="text-[11px] font-mono text-gray-400">
-            {haveCount} uploaded{missingReal > 0 && <span className="text-[#dd3333]"> · {missingReal} missing</span>}
+            {haveCount} uploaded{missingReal > 0 && <span className="text-brand"> · {missingReal} missing</span>}
           </span>
           <button onClick={importFromShopify} disabled={!!importing || loading}
             title="Pull this product’s Shopify Front &amp; Back photos in as managed mockups. Fills empty Front/Back only — your uploads are kept."
             className={`px-3 py-1.5 rounded text-xs font-mono border transition-all whitespace-nowrap ${
-              importing ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-wait' : 'bg-white text-gray-800 border-gray-300 hover:border-[#dd3333]'
+              importing ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-wait' : 'bg-white text-gray-800 border-gray-300 hover:border-brand'
             }`}>
             {importing ? (importing.total ? `Importing ${importing.done + 1}/${importing.total}…` : 'Importing…') : 'Import Front/Back from Shopify'}
           </button>
           <button onClick={reImportFromShopify} disabled={!!importing || loading}
             title="Overwrite Front/Back mockups with fresh Shopify photos (after you change them in Shopify). Warns before touching any you uploaded by hand; never touches sleeve/hat."
             className={`px-3 py-1.5 rounded text-xs font-mono border transition-all whitespace-nowrap ${
-              importing ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-wait' : 'bg-white text-gray-800 border-gray-300 hover:border-[#dd3333]'
+              importing ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-wait' : 'bg-white text-gray-800 border-gray-300 hover:border-brand'
             }`}>
             Re-import (overwrite)
           </button>
@@ -403,7 +403,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
       </div>
       <p className="text-xs text-gray-500 font-mono mb-4">
         What exists per color × zone. Click any tile to upload or replace; ✕ deletes.
-        Sleeve/hat zones with no mockup show <span className="text-[#dd3333]">⚠</span> (the designer has no fallback there);
+        Sleeve/hat zones with no mockup show <span className="text-brand">⚠</span> (the designer has no fallback there);
         Front/Back fall back to the Shopify photo, so a gap there is fine. Bulk-add on the templates list.
       </p>
       <p className="text-xs text-gray-500 font-mono mb-4 -mt-2">
@@ -435,7 +435,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                   <td className="text-sm font-mono text-black align-middle pr-2 whitespace-nowrap max-w-[12rem] truncate" title={staleColors.has(color) ? `${color} — no longer on the Shopify product; delete these mockups to clean up` : color}>
                     {color}
                     {staleColors.has(color) && (
-                      <span className="ml-1.5 text-[10px] font-mono text-[#dd3333] align-middle">⚠ not in Shopify</span>
+                      <span className="ml-1.5 text-[10px] font-mono text-brand align-middle">⚠ not in Shopify</span>
                     )}
                   </td>
                   {zones.map(zone => {
@@ -451,7 +451,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                             <div className="relative w-16 h-16">
                               <label title="Click to replace" className={`block w-full h-full cursor-pointer ${isBusy ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <img src={row.image_url} alt={`${color} ${zoneLabel(zone)}`}
-                                  className="w-full h-full object-cover rounded border border-gray-300 hover:border-[#dd3333]" />
+                                  className="w-full h-full object-cover rounded border border-gray-300 hover:border-brand" />
                                 <input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" className="hidden"
                                   onChange={e => { const f = e.target.files?.[0]; if (f) upload(color, zone, f); e.target.value = '' }} />
                               </label>
@@ -462,7 +462,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                               {isBusy && <span className="absolute inset-0 flex items-center justify-center text-[10px] font-mono text-gray-600">…</span>}
                             </div>
                             {row.natural_w != null && row.natural_h != null && Math.min(row.natural_w, row.natural_h) < MIN_MOCKUP_PX && (
-                              <span className="text-[9px] font-mono text-[#dd3333] leading-tight text-center"
+                              <span className="text-[9px] font-mono text-brand leading-tight text-center"
                                 title={`This mockup is only ${row.natural_w}×${row.natural_h}px — too small (need ≥ ${MIN_MOCKUP_PX}px). It will shrink the print-area editor. Replace it with a full-size garment photo.`}>
                                 ⚠ {row.natural_w}×{row.natural_h}
                               </span>
@@ -478,7 +478,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                                     overlayBusy ? 'opacity-50 pointer-events-none' : ''
                                   } ${overlayFrameWarn(row)
                                     ? 'border-amber-400 bg-amber-50 text-amber-700'
-                                    : 'border-gray-300 bg-gray-100 text-gray-600 hover:border-[#dd3333]'}`}>
+                                    : 'border-gray-300 bg-gray-100 text-gray-600 hover:border-brand'}`}>
                                   <span className="truncate px-1">{overlayBusy ? '…' : overlayFrameWarn(row) ? '⚠ frame' : '▨ overlay'}</span>
                                   <input type="file" accept="image/png,image/webp,.png,.webp" className="hidden"
                                     onChange={e => { const f = e.target.files?.[0]; if (f) uploadOverlay(color, zone, f); e.target.value = '' }} />
@@ -490,7 +490,7 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                               </div>
                             ) : (
                               <label title="Add a foreground overlay (e.g. hoodie drawstrings) that renders ABOVE the customer’s art. Same frame as this mockup; transparent PNG."
-                                className={`w-full flex items-center justify-center h-5 rounded border border-dashed border-gray-300 cursor-pointer text-[9px] font-mono text-gray-400 hover:border-[#dd3333] hover:text-gray-600 ${
+                                className={`w-full flex items-center justify-center h-5 rounded border border-dashed border-gray-300 cursor-pointer text-[9px] font-mono text-gray-400 hover:border-brand hover:text-gray-600 ${
                                   overlayBusy ? 'opacity-50 pointer-events-none' : ''
                                 }`}>
                                 {overlayBusy ? '…' : '+ overlay'}
@@ -504,8 +504,8 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                             className={`flex flex-col items-center justify-center w-16 h-16 rounded border-2 border-dashed cursor-pointer transition-colors ${
                               isBusy ? 'opacity-50 pointer-events-none border-gray-300' :
                               softMissing
-                                ? 'border-gray-200 bg-gray-50 text-gray-400 hover:border-[#dd3333]'
-                                : 'border-red-300 bg-red-50 text-[#dd3333] hover:border-[#dd3333]'
+                                ? 'border-gray-200 bg-gray-50 text-gray-400 hover:border-brand'
+                                : 'border-red-300 bg-red-50 text-brand hover:border-brand'
                             }`}>
                             <span className="text-sm leading-none">{isBusy ? '…' : softMissing ? '—' : '⚠'}</span>
                             <span className="text-[9px] font-mono mt-0.5">{isBusy ? '' : softMissing ? 'Shopify' : 'missing'}</span>

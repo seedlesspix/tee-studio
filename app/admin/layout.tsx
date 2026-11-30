@@ -35,7 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
         <div className="flex items-center gap-4">
           <a href="/designer?product_id=10043960623420&variant_id=51740953837884&title=Unisex+Heavyweight+T&price=2400"
-            className="text-xs font-mono text-black hover:text-[#dd3333] transition-all">
+            className="text-xs font-mono text-black hover:text-brand transition-all">
             ← Designer
           </a>
           <span className="text-xs font-mono text-gray-600 hidden sm:inline">{user.email}</span>

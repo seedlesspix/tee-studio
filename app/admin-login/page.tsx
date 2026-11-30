@@ -3,6 +3,7 @@ import { useState, Suspense, type FormEventHandler } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '../lib/supabase/browser'
 import BrandMark from '../components/BrandMark'
+import BrandLogo from '../components/BrandLogo'
 
 function LoginForm() {
   const [email, setEmail] = useState('')
@@ -58,8 +59,9 @@ function LoginForm() {
   return (
     <div className="min-h-screen bg-white flex items-center justify-center p-6">
       <div className="bg-white border border-gray-200 rounded-xl p-8 w-full max-w-sm shadow-sm">
-        <div className="mb-6">
-          <span className="font-black text-lg tracking-widest text-black">
+        <div className="mb-6 flex items-center gap-3 text-black">
+          <BrandLogo className="h-10 w-auto shrink-0" />
+          <span className="font-black text-lg tracking-widest">
             <BrandMark />
             <span className="text-gray-500 font-mono text-xs ml-2">/ ADMIN</span>
           </span>
@@ -78,12 +80,12 @@ function LoginForm() {
                 placeholder="you@example.com"
                 autoFocus
                 required
-                className="w-full bg-white border border-gray-300 rounded px-3 py-2 text-sm text-black outline-none focus:border-[#dd3333] font-mono placeholder-gray-400"
+                className="w-full bg-white border border-gray-300 rounded px-3 py-2 text-sm text-black outline-none focus:border-brand font-mono placeholder-gray-400"
               />
             </div>
             {error && <p className="text-red-600 text-xs font-mono">{error}</p>}
             <button type="submit" disabled={loading || !email}
-              className="w-full py-2.5 rounded bg-[#dd3333] text-white font-mono font-bold text-sm hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+              className="w-full py-2.5 rounded bg-brand text-white font-mono font-bold text-sm hover:bg-brand-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? 'Sending...' : 'Send sign-in code'}
             </button>
           </form>
@@ -104,12 +106,12 @@ function LoginForm() {
                 autoFocus
                 maxLength={8}
                 required
-                className="w-full bg-white border border-gray-300 rounded px-3 py-2 text-2xl text-black outline-none focus:border-[#dd3333] font-mono tracking-[0.4em] text-center placeholder-gray-300"
+                className="w-full bg-white border border-gray-300 rounded px-3 py-2 text-2xl text-black outline-none focus:border-brand font-mono tracking-[0.4em] text-center placeholder-gray-300"
               />
             </div>
             {error && <p className="text-red-600 text-xs font-mono">{error}</p>}
             <button type="submit" disabled={loading || code.length < 6}
-              className="w-full py-2.5 rounded bg-[#dd3333] text-white font-mono font-bold text-sm hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+              className="w-full py-2.5 rounded bg-brand text-white font-mono font-bold text-sm hover:bg-brand-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
             <button type="button"

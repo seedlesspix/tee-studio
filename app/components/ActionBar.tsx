@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CustomerAuthButton } from './CustomerAuthButton'
 import SaveDesignControl from './SaveDesignControl'
 import BrandMark from './BrandMark'
+import BrandLogo from './BrandLogo'
 import { useT } from './StringsProvider'
 
 // ActionBar — the designer's top action bar.
@@ -73,8 +74,9 @@ export default function ActionBar({
 
       {/* Desktop wordmark + centered title (hidden on mobile). Equal-width flex-1
           sides keep the title centered on desktop, exactly as before. */}
-      <div className="hidden lg:block flex-1 min-w-0 font-black text-xl tracking-widest">
-        <BrandMark />
+      <div className="hidden lg:flex flex-1 min-w-0 items-center gap-3 text-gray-900">
+        <BrandLogo className="h-9 w-auto shrink-0" />
+        <span className="font-black text-xl tracking-widest"><BrandMark /></span>
       </div>
       <div className="hidden lg:block text-sm text-gray-800 truncate max-w-xs text-center px-4">{productTitle}</div>
 
@@ -92,7 +94,7 @@ export default function ActionBar({
                 aria-haspopup="menu"
                 aria-expanded={dlOpen}
                 title={t('designer.download_png_hint', 'Staff only — customers never see this button')}
-                className="px-3 py-1.5 rounded text-sm border border-dashed border-gray-400 text-gray-800 hover:border-[#dd3333] hover:text-[#dd3333] transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 rounded text-sm border border-dashed border-gray-400 text-gray-800 hover:border-brand hover:text-brand transition-colors whitespace-nowrap"
               >
                 {t('designer.download_png', 'Download PNG')} ▾
               </button>
@@ -117,7 +119,7 @@ export default function ActionBar({
           <SaveDesignControl onSave={onSave} loggedIn={loggedIn} dirty={dirty} />
           <button
             onClick={onOpenDesigns}
-            className="px-3 py-1.5 rounded text-sm border border-gray-300 text-gray-800 hover:border-[#dd3333] hover:text-[#dd3333] transition-colors whitespace-nowrap"
+            className="px-3 py-1.5 rounded text-sm border border-gray-300 text-gray-800 hover:border-brand hover:text-brand transition-colors whitespace-nowrap"
           >
             {t('designer.my_designs', 'My Designs')}{savedDesignsCount > 0 ? ` (${savedDesignsCount})` : ''}
           </button>
@@ -131,7 +133,7 @@ export default function ActionBar({
         <button
           onClick={onNextStep}
           data-cart-btn
-          className="bg-[#dd3333] text-white px-5 py-2 rounded text-sm font-bold tracking-wide hover:opacity-80 transition-opacity">
+          className="bg-brand text-white px-5 py-2 rounded text-sm font-bold tracking-wide hover:opacity-80 transition-opacity">
           {t('designer.next_step', 'Next Step →')}
         </button>
       </div>

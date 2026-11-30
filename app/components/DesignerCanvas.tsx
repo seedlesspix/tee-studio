@@ -73,6 +73,7 @@ import PrintSizePreview, { type PrintPreviewData } from './PrintSizePreview'
 import { useCustomerSession } from '../hooks/useCustomerSession'
 import { useAdminSession } from '../hooks/useAdminSession'
 import { knockoutColorGlobal, knockoutWhiteFromEdges, elementToImageData, imageDataToPngDataUrl, sampleColorAt, cropToDataUrl } from '../lib/imageEdit'
+import { BRAND_CREAM } from '../lib/brand'
 
 // Uploads a File/Blob/data-URI to Cloudinary (unsigned preset) and returns the
 // hosted image URL + metadata, or null if Cloudinary isn't configured or the
@@ -4625,7 +4626,11 @@ export default function DesignerCanvas({
         composite.width = 680
         composite.height = 850
         const ctx = composite.getContext('2d')!
-        ctx.fillStyle = '#ffffff'
+        // Store-theme cream behind everything (2026-11-30): the mockups now have TRANSPARENT backgrounds, so this
+        // fill IS the background of every preview — the cart thumbnail (Shopify product media), the order page,
+        // My Designs, admin. Cream = the store's page color, so the cart reads as one surface. It was white, which
+        // never showed while the old mockups carried their own baked background.
+        ctx.fillStyle = BRAND_CREAM
         ctx.fillRect(0, 0, 680, 850)
         // The (per-side) shirt image: direct CORS load, proxy fallback, then the stage <img> as a last resort.
         if (shirtSrc && !shirtSrc.startsWith('data:')) {
@@ -6073,7 +6078,7 @@ export default function DesignerCanvas({
               })()}
               {canvasObjectCount > 0 && (
                 <button type="button" onClick={handleClearAll}
-                  className="rounded-full border border-gray-200 bg-white/90 px-3 py-1.5 text-xs text-[#dd3333] shadow-sm backdrop-blur">
+                  className="rounded-full border border-gray-200 bg-white/90 px-3 py-1.5 text-xs text-brand shadow-sm backdrop-blur">
                   {t('designer.clear_all_mobile', 'Clear all')}
                 </button>
               )}
@@ -6098,12 +6103,12 @@ export default function DesignerCanvas({
                 <>
                   <button title={t('designer.undo_image_edit', 'Undo image edit')} disabled={!canU || imageEditBusy}
                     onPointerDown={e => { e.preventDefault(); undoImageEdit() }}
-                    className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
+                    className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
                     <Undo2 size={16} strokeWidth={1.75} />
                   </button>
                   <button title={t('designer.redo_image_edit', 'Redo image edit')} disabled={!canR || imageEditBusy}
                     onPointerDown={e => { e.preventDefault(); redoImageEdit() }}
-                    className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
+                    className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
                     <Redo2 size={16} strokeWidth={1.75} />
                   </button>
                   <span className="w-px h-4 bg-gray-200 mx-1" />
@@ -6127,7 +6132,7 @@ export default function DesignerCanvas({
                   e.preventDefault()
                   alignObject(fn)
                 }}
-                className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all">
+                className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all">
                 <Icon size={16} strokeWidth={1.75} />
               </button>
             ))}
@@ -6152,17 +6157,17 @@ export default function DesignerCanvas({
             )}
             <button title={t('designer.zoom_out', 'Zoom out')} disabled={view.zoom <= ZOOM_MIN}
               onPointerDown={e => { e.preventDefault(); zoomTo(view.zoom - ZOOM_STEP) }}
-              className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
+              className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
               <ZoomOut size={16} strokeWidth={1.75} />
             </button>
             <button title={t('designer.zoom_reset', 'Reset zoom to 100%')}
               onPointerDown={e => { e.preventDefault(); zoomTo(1) }}
-              className="min-w-[2.75rem] text-center px-1.5 py-1.5 rounded text-xs font-mono bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all">
+              className="min-w-[2.75rem] text-center px-1.5 py-1.5 rounded text-xs font-mono bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all">
               {Math.round(view.zoom * 100)}%
             </button>
             <button title={t('designer.zoom_in', 'Zoom in')} disabled={view.zoom >= ZOOM_MAX}
               onPointerDown={e => { e.preventDefault(); zoomTo(view.zoom + ZOOM_STEP) }}
-              className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-[#dd3333] hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
+              className="flex items-center justify-center px-2 py-1.5 rounded bg-gray-100 border border-gray-200 text-gray-700 hover:border-brand hover:text-gray-900 transition-all disabled:opacity-40 disabled:hover:border-gray-200">
               <ZoomIn size={16} strokeWidth={1.75} />
             </button>
             <span className="w-px h-4 bg-gray-200 mx-1" />
@@ -6202,7 +6207,7 @@ export default function DesignerCanvas({
             {imageEditBusy && (
               <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/45 backdrop-blur-[1px]">
                 <div className="flex flex-col items-center gap-2 rounded-xl bg-white/90 px-5 py-4 shadow-lg">
-                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-gray-300 border-t-[#dd3333]" />
+                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-gray-300 border-t-brand" />
                   <span className="text-xs font-mono text-gray-600">{t('designer.working', 'Working…')}</span>
                 </div>
               </div>
@@ -6219,7 +6224,7 @@ export default function DesignerCanvas({
               onClick={() => switchView('front')}
               className={`px-4 py-1.5 rounded-full text-xs font-mono tracking-widest transition-all ${
                 shirtView === 'front'
-                  ? 'bg-[#dd3333] text-white'
+                  ? 'bg-brand text-white'
                   : 'bg-white text-gray-800 border border-gray-200'
               }`}
             >
@@ -6238,7 +6243,7 @@ export default function DesignerCanvas({
                     backObjectsRef.current = await Promise.all(frontObjectsRef.current.map((o: any) => o.clone()))
                   })
                 }}
-                className="px-3 py-1.5 rounded-full text-xs font-mono tracking-widest bg-white text-gray-800 border border-gray-200 hover:border-[#dd3333] hover:text-gray-900 transition-all">
+                className="px-3 py-1.5 rounded-full text-xs font-mono tracking-widest bg-white text-gray-800 border border-gray-200 hover:border-brand hover:text-gray-900 transition-all">
                 {t('designer.copy_to_back', 'Copy to Back')}
               </button>
             )}
@@ -6253,7 +6258,7 @@ export default function DesignerCanvas({
                     frontObjectsRef.current = await Promise.all(backObjectsRef.current.map((o: any) => o.clone()))
                   })
                 }}
-                className="px-3 py-1.5 rounded-full text-xs font-mono tracking-widest bg-white text-gray-800 border border-gray-200 hover:border-[#dd3333] hover:text-gray-900 transition-all">
+                className="px-3 py-1.5 rounded-full text-xs font-mono tracking-widest bg-white text-gray-800 border border-gray-200 hover:border-brand hover:text-gray-900 transition-all">
                 {t('designer.copy_to_front', 'Copy to Front')}
               </button>
             )}
@@ -6262,7 +6267,7 @@ export default function DesignerCanvas({
                 onClick={() => switchView('back')}
                 className={`px-4 py-1.5 rounded-full text-xs font-mono tracking-widest transition-all ${
                   shirtView === 'back'
-                    ? 'bg-[#dd3333] text-white'
+                    ? 'bg-brand text-white'
                     : 'bg-white text-gray-800 border border-gray-200'
                 }`}
               >

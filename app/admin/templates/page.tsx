@@ -191,14 +191,14 @@ export default function TemplatesAdmin() {
           <span className="text-gray-500 text-xs w-8">Buy</span>
           <input type="number" min={2} value={t.minQty || ''} placeholder="6"
             onChange={e => updateTier(field, i, 'minQty', parseInt(e.target.value) || 0)}
-            className="w-20 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333]" />
+            className="w-20 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand" />
           <span className="text-gray-500 text-xs">or more → save</span>
           <input type="number" min={1} max={99} value={t.pct || ''} placeholder="10"
             onChange={e => updateTier(field, i, 'pct', parseInt(e.target.value) || 0)}
-            className="w-16 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333]" />
+            className="w-16 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand" />
           <span className="text-gray-500 text-xs">%</span>
           <button onClick={() => removeTier(field, i)} title="Remove tier"
-            className="ml-1 text-gray-400 hover:text-[#dd3333] text-lg leading-none px-1">×</button>
+            className="ml-1 text-gray-400 hover:text-brand text-lg leading-none px-1">×</button>
         </div>
       ))}
       <button onClick={() => addTier(field)}
@@ -306,7 +306,7 @@ export default function TemplatesAdmin() {
           </div>
           {!editing && (
             <button onClick={openNew}
-              className="px-4 py-2 rounded text-sm font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all">
+              className="px-4 py-2 rounded text-sm font-mono bg-brand text-white hover:bg-brand-dark transition-all">
               + New Template
             </button>
           )}
@@ -314,7 +314,7 @@ export default function TemplatesAdmin() {
 
         {message && (
           <div className={`fixed top-6 right-6 px-4 py-3 rounded font-mono text-sm z-50 ${
-            message.type === 'success' ? 'bg-[#dd3333] text-white' : 'bg-red-600 text-white'
+            message.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}>
             {message.text}
           </div>
@@ -356,13 +356,13 @@ export default function TemplatesAdmin() {
                       <td className="px-2 py-3">
                         <div className="flex flex-col leading-none">
                           <button onClick={() => moveTemplate(t, 'top')} disabled={i === 0 || reordering} title="Move to top (position #1 = the deep-link default garment)"
-                            className="px-1 text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500">⤒</button>
+                            className="px-1 text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500">⤒</button>
                           <button onClick={() => moveTemplate(t, 'up')} disabled={i === 0 || reordering} title="Move up"
-                            className="px-1 text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500">▲</button>
+                            className="px-1 text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500">▲</button>
                           <button onClick={() => moveTemplate(t, 'down')} disabled={i === templates.length - 1 || reordering} title="Move down"
-                            className="px-1 text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500">▼</button>
+                            className="px-1 text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500">▼</button>
                           <button onClick={() => moveTemplate(t, 'bottom')} disabled={i === templates.length - 1 || reordering} title="Move to bottom"
-                            className="px-1 text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500">⤓</button>
+                            className="px-1 text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500">⤓</button>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-black">
@@ -411,7 +411,7 @@ export default function TemplatesAdmin() {
                           {t.supported_print_methods.map(k => (
                             <span key={k} className={`text-[10px] px-1.5 py-0.5 rounded border ${
                               k === t.default_print_method
-                                ? 'bg-[#dd3333] text-white border-[#dd3333]'
+                                ? 'bg-brand text-white border-brand'
                                 : 'bg-gray-100 text-gray-700 border-gray-200'
                             }`} title={k === t.default_print_method ? 'default' : ''}>
                               {labelFor(k)}
@@ -460,10 +460,10 @@ export default function TemplatesAdmin() {
         {editing && (
           <div>
             <button onClick={() => { setEditing(null); load() }}
-              className="text-xs font-mono text-gray-600 hover:text-[#dd3333] mb-4">← Back to templates</button>
+              className="text-xs font-mono text-gray-600 hover:text-brand mb-4">← Back to templates</button>
 
             <div className="bg-white border border-gray-200 rounded-lg p-5 mb-6">
-              <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333] mb-4">
+              <h2 className="text-sm font-mono uppercase tracking-widest text-brand mb-4">
                 {editing.id ? 'Edit template' : 'New template'}
               </h2>
 
@@ -472,7 +472,7 @@ export default function TemplatesAdmin() {
                   <label className="text-[10px] text-gray-600 font-mono uppercase">Name</label>
                   <input value={draft.name}
                     onChange={e => setDraft(p => ({ ...p, name: e.target.value }))}
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1" />
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1" />
                 </div>
                 <div>
                   <label className="text-[10px] text-gray-600 font-mono uppercase">
@@ -481,7 +481,7 @@ export default function TemplatesAdmin() {
                   <input value={draft.shopify_product_id}
                     onChange={e => setDraft(p => ({ ...p, shopify_product_id: e.target.value }))}
                     placeholder="gid://shopify/Product/10042340507964"
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400" />
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400" />
                 </div>
               </div>
 
@@ -491,7 +491,7 @@ export default function TemplatesAdmin() {
                 </label>
                 <select value={draft.category}
                   onChange={e => setDraft(p => ({ ...p, category: e.target.value }))}
-                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1">
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1">
                   <option value="">— none —</option>
                   {TEMPLATE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -504,7 +504,7 @@ export default function TemplatesAdmin() {
                 <input value={draft.style_number}
                   onChange={e => setDraft(p => ({ ...p, style_number: e.target.value }))}
                   placeholder="2001"
-                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400" />
+                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400" />
               </div>
 
               <div className="mt-4">
@@ -515,7 +515,7 @@ export default function TemplatesAdmin() {
                       <input type="checkbox"
                         checked={draft.supported_print_methods.includes(m.key)}
                         onChange={() => toggleSupported(m.key)}
-                        className="accent-[#dd3333]" />
+                        className="accent-brand" />
                       {labelFor(m.key)}
                     </label>
                   ))}
@@ -545,7 +545,7 @@ export default function TemplatesAdmin() {
                     <label className="flex items-center gap-2 text-sm font-mono text-black">
                       <input type="checkbox" checked={draft.embroideryOverride}
                         onChange={e => setDraft(p => ({ ...p, embroideryOverride: e.target.checked }))}
-                        className="accent-[#dd3333]" />
+                        className="accent-brand" />
                       Set different tiers for Embroidery
                     </label>
                     {draft.embroideryOverride ? (
@@ -567,7 +567,7 @@ export default function TemplatesAdmin() {
                   <label className="text-[10px] text-gray-600 font-mono uppercase">Default method (opens with)</label>
                   <select value={draft.default_print_method}
                     onChange={e => setDraft(p => ({ ...p, default_print_method: e.target.value }))}
-                    className="block bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1">
+                    className="block bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1">
                     <option value="">— choose —</option>
                     {draft.supported_print_methods.map(k => (
                       <option key={k} value={k}>{labelFor(k)}</option>
@@ -577,17 +577,17 @@ export default function TemplatesAdmin() {
                 <label className="flex items-center gap-2 text-sm font-mono text-black" title="Uncheck for products the jersey name/number stack should never go on (accessories, etc.)">
                   <input type="checkbox" checked={draft.supports_names_numbers}
                     onChange={e => setDraft(p => ({ ...p, supports_names_numbers: e.target.checked }))}
-                    className="accent-[#dd3333]" />
+                    className="accent-brand" />
                   Offers Names &amp; Numbers
                 </label>
                 <label className="flex items-center gap-2 text-sm font-mono text-black">
                   <input type="checkbox" checked={draft.is_active}
                     onChange={e => setDraft(p => ({ ...p, is_active: e.target.checked }))}
-                    className="accent-[#dd3333]" />
+                    className="accent-brand" />
                   Active
                 </label>
                 <button onClick={saveTemplate} disabled={savingTemplate}
-                  className="ml-auto px-4 py-2 rounded text-sm font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-60">
+                  className="ml-auto px-4 py-2 rounded text-sm font-mono bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-60">
                   {savingTemplate ? 'Saving…' : editing.id ? 'Save template' : 'Create template'}
                 </button>
               </div>

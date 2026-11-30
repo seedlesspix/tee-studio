@@ -158,7 +158,7 @@ export default function SelectionPanel({
                   <textarea value={textInput} ref={textInputRef} rows={3}
                     onChange={e => handleTextInputChange(e.target.value)}
                     placeholder={t('designer.text.placeholder', 'Type something...\nPress Enter for a new line')}
-                    className="w-full mt-1 bg-gray-100 border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333] resize-y leading-snug"
+                    className="w-full mt-1 bg-gray-100 border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand resize-y leading-snug"
                   />
                   {/* Teaches the quicker path, and only once it's useful. */}
                   {selectedObjectType === 'text' && (
@@ -183,7 +183,7 @@ export default function SelectionPanel({
                     button would be noise. */}
                 {selectedObjectType === 'text' && (
                   <button onClick={startNewText}
-                    className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-[#dd3333] hover:text-[#dd3333] transition-colors">
+                    className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-brand hover:text-brand transition-colors">
                     {t('designer.text.add_another', '+ Add another text')}
                   </button>
                 )}
@@ -209,12 +209,12 @@ export default function SelectionPanel({
                       <label className="text-xs text-gray-800 uppercase tracking-widest font-mono">{t('designer.text.size_label', 'Size')}</label>
                       <ClampedNumberInput value={fontSize} min={8} max={200} onCommit={setFontSize}
                         ariaLabel={t('designer.text.size_label', 'Size')}
-                        className="w-14 bg-gray-100 border border-gray-200 rounded px-2 py-1 text-xs text-gray-900 outline-none text-center focus:border-[#dd3333]"
+                        className="w-14 bg-gray-100 border border-gray-200 rounded px-2 py-1 text-xs text-gray-900 outline-none text-center focus:border-brand"
                       />
                     </div>
                     <input type="range" min={8} max={200} value={fontSize}
                       onChange={e => setFontSize(Number(e.target.value))}
-                      className="w-full mt-1 accent-[#dd3333]" />
+                      className="w-full mt-1 accent-brand" />
                     {/* The number is canvas px — say what it means on the shirt (D-20). */}
                     {textInches && (
                       <p className="mt-1 text-right text-[10px] text-gray-500">
@@ -230,7 +230,7 @@ export default function SelectionPanel({
                   </div>
                   <input type="range" min={-5} max={30} value={letterSpacing}
                     onChange={e => setLetterSpacing(Number(e.target.value))}
-                    className="w-full mt-1 accent-[#dd3333]" />
+                    className="w-full mt-1 accent-brand" />
                 </div>
                 {/* Line Spacing — affects multi-line text only (a single line has no gaps), so it's
                     hidden on curved text (always single-line). 1.0 = tight, ~1.2 = default, 2.0 = airy. */}
@@ -242,7 +242,7 @@ export default function SelectionPanel({
                     </div>
                     <input type="range" min={0.8} max={2.5} step={0.05} value={lineHeight}
                       onChange={e => setLineHeight(Number(e.target.value))}
-                      className="w-full mt-1 accent-[#dd3333]" />
+                      className="w-full mt-1 accent-brand" />
                   </div>
                 )}
                 {!lockCurve && (
@@ -263,7 +263,7 @@ export default function SelectionPanel({
                   <input type="range" min="-360" max="360" value={curveAmount}
                     onChange={e => setCurveAmount(Number(e.target.value))}
                     disabled={textIsMultiline}
-                    className="w-full mt-1 accent-[#dd3333] disabled:opacity-40" />
+                    className="w-full mt-1 accent-brand disabled:opacity-40" />
                   {textIsMultiline ? (
                     /* The arc renderer lays every character along ONE arc, so a
                        stacked design would silently collapse into a single line. */
@@ -381,13 +381,13 @@ export default function SelectionPanel({
                 {/* BETA #32(a) — rights confirmation, pre-checked. Unchecking disables the uploader. */}
                 <label className="mt-2 flex items-start gap-2 cursor-pointer">
                   <input type="checkbox" checked={uploadRightsOk} onChange={e => setUploadRightsOk(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#dd3333] cursor-pointer" />
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer" />
                   <span className="text-[11px] leading-snug text-gray-600">{t('designer.upload.rights_confirm', "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.")}</span>
                 </label>
                 <label
                   onDragOver={e => e.preventDefault()}
                   onDrop={uploadRightsOk ? handleImageDrop : (e => e.preventDefault())}
-                  className={`mt-2 flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 transition-all ${uploadRightsOk ? 'border-gray-200 cursor-pointer hover:border-[#dd3333] hover:bg-[#dd3333]/5' : 'border-gray-200 opacity-50 cursor-not-allowed'}`}>
+                  className={`mt-2 flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 transition-all ${uploadRightsOk ? 'border-gray-200 cursor-pointer hover:border-brand hover:bg-brand/5' : 'border-gray-200 opacity-50 cursor-not-allowed'}`}>
                   <Upload size={28} className="mb-3 text-gray-500" strokeWidth={1.75} />
                   <span className="text-sm text-gray-800 text-center">
                     {t('designer.upload.drop_here', 'Drop image here')}<br />
@@ -412,7 +412,7 @@ export default function SelectionPanel({
                         <p className="text-[11px] text-gray-600 leading-snug">{t('designer.upload.crop_instructions', 'Drag the box on the shirt to frame what to keep, then Apply.')}</p>
                         <div className="flex gap-2">
                           <button onClick={applyCrop} disabled={imageEditBusy}
-                            className="flex-1 bg-[#dd3333] text-white py-2 rounded text-sm hover:bg-[#c02020] transition-colors disabled:opacity-50">{t('designer.upload.apply_crop', 'Apply Crop')}</button>
+                            className="flex-1 bg-brand text-white py-2 rounded text-sm hover:bg-brand-dark transition-colors disabled:opacity-50">{t('designer.upload.apply_crop', 'Apply Crop')}</button>
                           <button onClick={cancelCrop} disabled={imageEditBusy}
                             className="flex-1 border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-gray-500 transition-colors disabled:opacity-50">{t('designer.upload.cancel', 'Cancel')}</button>
                         </div>
@@ -428,11 +428,11 @@ export default function SelectionPanel({
                           </div>
                           <input type="range" min={5} max={100} value={removeColorTol}
                             onChange={e => setRemoveColorTol(Number(e.target.value))}
-                            className="w-full accent-[#dd3333]" />
+                            className="w-full accent-brand" />
                         </div>
                         <div className="flex gap-2">
                           <button onClick={applyColorRemoval} disabled={imageEditBusy}
-                            className="flex-1 bg-[#dd3333] text-white py-2 rounded text-sm hover:bg-[#c02020] transition-colors disabled:opacity-50">{t('designer.upload.apply', 'Apply')}</button>
+                            className="flex-1 bg-brand text-white py-2 rounded text-sm hover:bg-brand-dark transition-colors disabled:opacity-50">{t('designer.upload.apply', 'Apply')}</button>
                           <button onClick={cancelColorRemoval} disabled={imageEditBusy}
                             className="flex-1 border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-gray-500 transition-colors disabled:opacity-50">{t('designer.upload.cancel', 'Cancel')}</button>
                         </div>
@@ -446,21 +446,21 @@ export default function SelectionPanel({
                           </button>
                         )}
                         <button onClick={removeBackground} disabled={imageEditBusy}
-                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-[#dd3333] hover:text-[#dd3333] transition-colors disabled:opacity-50">
+                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-brand hover:text-brand transition-colors disabled:opacity-50">
                           {t('designer.upload.remove_background', 'Remove Background')}
                         </button>
                         <button onClick={removeWhite} disabled={imageEditBusy}
-                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-[#dd3333] hover:text-[#dd3333] transition-colors disabled:opacity-50">
+                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-brand hover:text-brand transition-colors disabled:opacity-50">
                           {t('designer.upload.remove_white', 'Remove White')}
                         </button>
                         <button onClick={() => setEyedropperActive(v => !v)} disabled={imageEditBusy}
                           className={`w-full border py-2 rounded text-sm transition-colors disabled:opacity-50 ${
-                            eyedropperActive ? 'border-gray-800 bg-gray-200 text-gray-900' : 'border-gray-300 text-gray-800 hover:border-[#dd3333] hover:text-[#dd3333]'
+                            eyedropperActive ? 'border-gray-800 bg-gray-200 text-gray-900' : 'border-gray-300 text-gray-800 hover:border-brand hover:text-brand'
                           }`}>
                           {eyedropperActive ? t('designer.upload.eyedropper_active', 'Click the color on the shirt…') : t('designer.upload.remove_color', 'Remove a Color')}
                         </button>
                         <button onClick={startCrop} disabled={imageEditBusy}
-                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-[#dd3333] hover:text-[#dd3333] transition-colors disabled:opacity-50">
+                          className="w-full border border-gray-300 text-gray-800 py-2 rounded text-sm hover:border-brand hover:text-brand transition-colors disabled:opacity-50">
                           {t('designer.upload.crop', 'Crop…')}
                         </button>
                         <button onClick={deleteSelected}

@@ -76,7 +76,7 @@ export default function FontPicker({
           <select
             value={category}
             onChange={e => setCategory(e.target.value)}
-            className="shrink-0 bg-gray-100 border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 outline-none focus:border-[#dd3333] font-mono"
+            className="shrink-0 bg-gray-100 border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 outline-none focus:border-brand font-mono"
             aria-label="Filter fonts by category"
           >
             <option value="All">All</option>
@@ -87,7 +87,7 @@ export default function FontPicker({
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Search fonts…"
-          className="min-w-0 flex-1 bg-gray-100 border border-gray-200 rounded px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-[#dd3333] placeholder-gray-400"
+          className="min-w-0 flex-1 bg-gray-100 border border-gray-200 rounded px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand placeholder-gray-400"
         />
       </div>
       <div ref={listRef} className={`flex flex-col gap-1 ${maxHeightClass} overflow-y-auto pr-1`}>

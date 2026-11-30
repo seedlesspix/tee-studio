@@ -82,7 +82,7 @@ export default function MobileUploadBand({
         {cropMode ? (
           <div className="flex gap-2">
             <button onClick={applyCrop} disabled={imageEditBusy}
-              className="flex-1 rounded-lg bg-[#dd3333] py-2 text-sm text-white disabled:opacity-50">{t('designer.upload.apply_crop', 'Apply Crop')}</button>
+              className="flex-1 rounded-lg bg-brand py-2 text-sm text-white disabled:opacity-50">{t('designer.upload.apply_crop', 'Apply Crop')}</button>
             <button onClick={cancelCrop} disabled={imageEditBusy}
               className="flex-1 rounded-lg border border-gray-300 py-2 text-sm text-gray-700 disabled:opacity-50">{t('designer.upload.cancel_crop', 'Cancel')}</button>
           </div>
@@ -90,10 +90,10 @@ export default function MobileUploadBand({
           <div className="flex flex-col gap-2">
             <input type="range" min={5} max={100} value={removeColorTol}
               onChange={e => setRemoveColorTol(Number(e.target.value))}
-              className="w-full accent-[#dd3333]" aria-label={t('designer.upload.tolerance_aria', 'Color match tolerance')} />
+              className="w-full accent-brand" aria-label={t('designer.upload.tolerance_aria', 'Color match tolerance')} />
             <div className="flex gap-2">
               <button onClick={applyColorRemoval} disabled={imageEditBusy}
-                className="flex-1 rounded-lg bg-[#dd3333] py-2 text-sm text-white disabled:opacity-50">{t('designer.upload.apply_color', 'Apply')}</button>
+                className="flex-1 rounded-lg bg-brand py-2 text-sm text-white disabled:opacity-50">{t('designer.upload.apply_color', 'Apply')}</button>
               <button onClick={cancelColorRemoval} disabled={imageEditBusy}
                 className="flex-1 rounded-lg border border-gray-300 py-2 text-sm text-gray-700 disabled:opacity-50">{t('designer.upload.cancel_color', 'Cancel')}</button>
             </div>
@@ -133,11 +133,11 @@ export default function MobileUploadBand({
       {/* BETA #32(a) — rights confirmation, pre-checked. Unchecking disables the uploader. */}
       <label className="flex shrink-0 items-start gap-2 cursor-pointer">
         <input type="checkbox" checked={uploadRightsOk} onChange={e => setUploadRightsOk(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[#dd3333] cursor-pointer" />
+          className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer" />
         <span className="text-[11px] leading-snug text-gray-500">{t('designer.upload.rights_confirm', "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.")}</span>
       </label>
       <div className="flex shrink-0 items-center gap-2">
-        <label className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 transition-colors ${uploadRightsOk ? 'cursor-pointer hover:border-[#dd3333] hover:text-[#dd3333]' : 'opacity-50 cursor-not-allowed'}`}>
+        <label className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 transition-colors ${uploadRightsOk ? 'cursor-pointer hover:border-brand hover:text-brand' : 'opacity-50 cursor-not-allowed'}`}>
           <span className="text-lg leading-none">⬆</span> {t('designer.upload.upload_image', 'Upload image')}
           <input type="file" accept={ACCEPT} onChange={handleImageUpload} disabled={!uploadRightsOk} className="hidden" />
         </label>

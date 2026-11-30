@@ -149,29 +149,29 @@ export default function NamesNumbersPanel({
             <div key={i} className="grid items-center gap-1 border-b border-gray-100 px-2 py-1 last:border-b-0" style={{ gridTemplateColumns: gridTemplate }}>
               {cols.name && (
                 <input value={r.name} onChange={e => update(i, { name: e.target.value.toUpperCase() })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_name', 'SMITH')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-brand" />
               )}
               {cols.number && (
                 <input value={r.number} onChange={e => update(i, { number: e.target.value })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_number', '12')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none placeholder:text-gray-400 focus:border-brand" />
               )}
               {cols.title && (
                 <input value={r.title} onChange={e => update(i, { title: e.target.value.toUpperCase() })} onKeyDown={onRowKeyDown} placeholder={t('nn.ph_title', 'CAPTAIN')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs uppercase outline-none placeholder:text-gray-400 focus:border-brand" />
               )}
               {sizes.length ? (
                 <select value={r.size} onChange={e => update(i, { size: e.target.value })}
-                  className="w-full rounded border border-gray-200 px-1 py-1 text-xs outline-none focus:border-[#dd3333]">
+                  className="w-full rounded border border-gray-200 px-1 py-1 text-xs outline-none focus:border-brand">
                   <option value=""></option>
                   {sizes.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               ) : (
                 <input value={r.size} onChange={e => update(i, { size: e.target.value })} placeholder={t('nn.ph_size', 'L')}
-                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none focus:border-[#dd3333]" />
+                  className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs outline-none focus:border-brand" />
               )}
               <input type="number" min={1} value={r.qty} onChange={e => update(i, { qty: Math.max(1, parseInt(e.target.value) || 1) })} onKeyDown={onRowKeyDown}
-                className="w-full rounded border border-gray-200 px-1 py-1 text-xs outline-none focus:border-[#dd3333]" />
-              <button type="button" onClick={() => removeRow(i)} title={t('nn.row_remove', 'Remove')} className="flex justify-center text-gray-400 hover:text-[#dd3333]">
+                className="w-full rounded border border-gray-200 px-1 py-1 text-xs outline-none focus:border-brand" />
+              <button type="button" onClick={() => removeRow(i)} title={t('nn.row_remove', 'Remove')} className="flex justify-center text-gray-400 hover:text-brand">
                 <Trash2 size={14} />
               </button>
             </div>
@@ -280,9 +280,9 @@ export default function NamesNumbersPanel({
           </p>
           <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={4}
             placeholder={t('nn.paste_placeholder', 'SMITH, 12, L, 1, CAPTAIN\nJONES, 8, M, 1\nDE LA CRUZ, 24, XL, 2')}
-            className="w-full rounded-lg border border-gray-300 bg-white p-2 font-mono text-xs outline-none focus:border-[#dd3333]" />
+            className="w-full rounded-lg border border-gray-300 bg-white p-2 font-mono text-xs outline-none focus:border-brand" />
           <div className="flex gap-2">
-            <button type="button" onClick={applyPaste} className="rounded-lg bg-[#dd3333] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#c62828]">{t('nn.paste_apply', 'Apply list')}</button>
+            <button type="button" onClick={applyPaste} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-[#c62828]">{t('nn.paste_apply', 'Apply list')}</button>
             <button type="button" onClick={() => { setPasteOpen(false); setPasteText('') }} className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700">{t('nn.paste_cancel', 'Cancel')}</button>
           </div>
           <p className="text-[10px] text-gray-400">{t('nn.paste_note', 'Tab or comma separated (a spreadsheet copy works). Replaces the current list.')}</p>

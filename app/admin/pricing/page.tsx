@@ -192,7 +192,7 @@ export default function PricingAdmin() {
 
         {message && (
           <div className={`fixed top-6 right-6 px-4 py-3 rounded font-mono text-sm z-50 ${
-            message.type === 'success' ? 'bg-[#dd3333] text-white' : 'bg-red-600 text-white'
+            message.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}>
             {message.text}
           </div>
@@ -201,9 +201,9 @@ export default function PricingAdmin() {
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
           <h2 className="text-xs font-mono uppercase tracking-widest text-gray-600 mb-2">How it works</h2>
           <p className="text-sm text-black font-mono">
-            Each row is a <span className="text-[#dd3333]">per-side</span> charge added to the blank price.
-            <span className="text-[#dd3333]"> Front</span> (side 1) and <span className="text-[#dd3333]">Back</span> (side 2) are charged independently; <span className="text-[#dd3333]">sleeves</span> and <span className="text-[#dd3333]">hat back</span> are their own zones.<br />
-            Example: $22.00 blank + $12.00 Front + $12.00 Back = <span className="text-[#dd3333]">$46.00 per item</span> for a 2-sided design.
+            Each row is a <span className="text-brand">per-side</span> charge added to the blank price.
+            <span className="text-brand"> Front</span> (side 1) and <span className="text-brand">Back</span> (side 2) are charged independently; <span className="text-brand">sleeves</span> and <span className="text-brand">hat back</span> are their own zones.<br />
+            Example: $22.00 blank + $12.00 Front + $12.00 Back = <span className="text-brand">$46.00 per item</span> for a 2-sided design.
           </p>
           <p className="text-xs text-gray-600 font-mono mt-2">
             These charges are <span className="text-black">folded into the per-shirt price</span> at checkout.
@@ -219,10 +219,10 @@ export default function PricingAdmin() {
             {methodKeys.map(method => (
               <div key={method}>
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">{labelFor(method)}</h2>
+                  <h2 className="text-sm font-mono uppercase tracking-widest text-brand">{labelFor(method)}</h2>
                   {addingFor !== method && (
                     <button onClick={() => openAdd(method)}
-                      className="text-xs text-[#dd3333] font-mono hover:text-red-700 transition-all">+ Add row</button>
+                      className="text-xs text-brand font-mono hover:text-red-700 transition-all">+ Add row</button>
                   )}
                 </div>
 
@@ -233,11 +233,11 @@ export default function PricingAdmin() {
                         <div className="w-12 h-12 rounded-lg bg-gray-100 flex flex-col items-center justify-center shrink-0 text-center px-0.5">
                           {row.sides != null ? (
                             <>
-                              <span className="text-xl font-black text-[#dd3333]">{row.sides}</span>
+                              <span className="text-xl font-black text-brand">{row.sides}</span>
                               <span className="text-[9px] text-gray-600 font-mono">{SIDE_LABEL[row.sides] ?? 'side'}</span>
                             </>
                           ) : (
-                            <span className="text-[8px] font-black text-[#dd3333] font-mono leading-tight">{rowIdentityLabel(row)}</span>
+                            <span className="text-[8px] font-black text-brand font-mono leading-tight">{rowIdentityLabel(row)}</span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -245,14 +245,14 @@ export default function PricingAdmin() {
                           <input
                             value={editValues[row.id]?.label ?? ''}
                             onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...prev[row.id], label: e.target.value } }))}
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1"
                           />
                           <label className="text-[10px] text-gray-600 font-mono uppercase mt-2 block">Shopify Variant ID <span className="normal-case text-gray-400">(legacy — unused by checkout)</span></label>
                           <input
                             value={editValues[row.id]?.shopify_variant_id ?? ''}
                             onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...prev[row.id], shopify_variant_id: e.target.value } }))}
                             placeholder="legacy — leave blank"
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                           />
                         </div>
                         <div className="w-28 shrink-0">
@@ -263,7 +263,7 @@ export default function PricingAdmin() {
                               type="number" step="0.01" min="0"
                               value={editValues[row.id]?.price_add ?? ''}
                               onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...prev[row.id], price_add: e.target.value } }))}
-                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono"
+                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono"
                             />
                           </div>
                         </div>
@@ -277,7 +277,7 @@ export default function PricingAdmin() {
                             title="Saves this row's label, price, and Shopify Variant ID"
                             className={`px-3 py-2 rounded text-xs font-mono transition-all ${
                               rowDirty(row)
-                                ? 'bg-[#dd3333] text-white hover:bg-red-700'
+                                ? 'bg-brand text-white hover:bg-brand-dark'
                                 : 'bg-gray-100 text-gray-400 cursor-default'
                             }`}
                           >
@@ -299,14 +299,14 @@ export default function PricingAdmin() {
                   )}
 
                   {addingFor === method && (
-                    <div className="bg-white border border-[#dd3333] rounded-lg p-4">
+                    <div className="bg-white border border-brand rounded-lg p-4">
                       <div className="flex items-end gap-3 flex-wrap">
                         <div className="w-28">
                           <label className="text-[10px] text-gray-600 font-mono uppercase">Side</label>
                           <select
                             value={newRow.sides}
                             onChange={e => setNewRow(prev => ({ ...prev, sides: e.target.value }))}
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1"
                           >
                             <option value="1">1 — Front</option>
                             <option value="2">2 — Back</option>
@@ -320,7 +320,7 @@ export default function PricingAdmin() {
                               type="number" step="0.01" min="0"
                               value={newRow.price_add}
                               onChange={e => setNewRow(prev => ({ ...prev, price_add: e.target.value }))}
-                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono"
+                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono"
                             />
                           </div>
                         </div>
@@ -330,7 +330,7 @@ export default function PricingAdmin() {
                             value={newRow.label}
                             onChange={e => setNewRow(prev => ({ ...prev, label: e.target.value }))}
                             placeholder="e.g. Front Print"
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                           />
                         </div>
                         <div className="flex-1 min-w-[10rem]">
@@ -339,12 +339,12 @@ export default function PricingAdmin() {
                             value={newRow.shopify_variant_id}
                             onChange={e => setNewRow(prev => ({ ...prev, shopify_variant_id: e.target.value }))}
                             placeholder={method === 'screen_print' ? 'required' : 'dormant — optional'}
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                           />
                         </div>
                         <div className="flex gap-2">
                           <button onClick={() => createRow(method)} disabled={creating}
-                            className="px-3 py-2 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-60">
+                            className="px-3 py-2 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-60">
                             {creating ? '...' : 'Add'}
                           </button>
                           <button onClick={() => setAddingFor(null)}

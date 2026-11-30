@@ -81,8 +81,8 @@ export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props
   if (!loggedIn || !customer) {
     const anonClass =
       variant === 'quiet'
-        ? 'border border-gray-300 text-gray-800 hover:border-[#dd3333] hover:text-[#dd3333]'
-        : 'bg-[#dd3333] text-white hover:bg-[#c22a2a]'
+        ? 'border border-gray-300 text-gray-800 hover:border-brand hover:text-brand'
+        : 'bg-brand text-white hover:bg-[#c22a2a]'
     return (
       <button
         type="button"

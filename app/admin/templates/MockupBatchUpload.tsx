@@ -150,7 +150,7 @@ export default function MockupBatchUpload({
       <label
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (!busy) void handleFiles(e.dataTransfer.files) }}
-        className={`mt-3 flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all ${busy ? 'border-gray-200 opacity-60 cursor-wait' : 'border-gray-300 cursor-pointer hover:border-[#dd3333] hover:bg-[#dd3333]/5'}`}
+        className={`mt-3 flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all ${busy ? 'border-gray-200 opacity-60 cursor-wait' : 'border-gray-300 cursor-pointer hover:border-brand hover:bg-brand/5'}`}
       >
         <span className="text-2xl leading-none">⬆</span>
         <span className="mt-2 text-sm text-gray-700">{busy ? 'Uploading…' : 'Drop mockup files here, or click to choose'}</span>

@@ -106,8 +106,8 @@ export default function ClipartPanel({ printMethod, onSelect, horizontal = false
           value={search}
           onChange={e => setSearch(e.target.value)}
           className={horizontal
-            ? 'w-full shrink-0 bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333]'
-            : 'w-full bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333]'}
+            ? 'w-full shrink-0 bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand'
+            : 'w-full bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand'}
         />
       )}
 
@@ -134,7 +134,7 @@ export default function ClipartPanel({ printMethod, onSelect, horizontal = false
           <select
             value={effectiveCategory}
             onChange={e => setSelectedCategory(e.target.value)}
-            className="w-full bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333] font-mono cursor-pointer"
+            className="w-full bg-white border border-gray-200 rounded px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand font-mono cursor-pointer"
           >
             {visibleCategories.map(cat => (
               <option key={cat.id} value={cat.id}>
@@ -180,7 +180,7 @@ export default function ClipartPanel({ printMethod, onSelect, horizontal = false
               key={item.id}
               onClick={() => onSelect(item.file_url, item.file_type ?? 'image', metaFor(item))}
               title={item.name}
-              className="bg-white border border-gray-200 rounded-lg p-2 hover:border-[#dd3333] transition-all flex flex-col items-center gap-1"
+              className="bg-white border border-gray-200 rounded-lg p-2 hover:border-brand transition-all flex flex-col items-center gap-1"
             >
               {/* Art only — no caption (Denise, 2026-10-17). Name = tooltip + alt; search matches it. */}
               <img

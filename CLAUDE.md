@@ -252,7 +252,11 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
 - **Tailwind classes** throughout
 - **Designer / main app**: dark UI palette (`#0d0d0d`, `#1e1e1e`, `#2a2a2a` surfaces)
 - **Admin + admin-login**: light UI palette (white surfaces, gray-100/200/300, black text)
-- Accent: `#dd3333` (red) — primary buttons everywhere are red bg with white text
+- Accent: **`brand` = `#b7332b`** (T-Shirt Deli red from the website team, 2026-11-30; was `#dd3333`) — primary
+  buttons everywhere are `bg-brand text-white hover:bg-brand-dark`. The tokens (`brand`, `brand-dark`, `cream`)
+  are defined ONCE in `app/globals.css` `@theme` and mirrored in `app/lib/brand.ts` for canvas / inline-style /
+  SVG-attribute code — change both together; never type a red hex in a class again. Tailwind's `red-*` stays
+  for ERROR text and destructive controls (semantic, not brand).
 - Responsive breakpoints: `sm:`, `md:` prefixes
 - **Designer red-vocabulary rule (LOCKED for the desktop redesign, 2026-07-28):**
   red means **one** thing — **primary ACTION** (Add text, Next Step, primary
@@ -263,6 +267,21 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   red-the-state). Brand wordmark red is read-once identity; the customer's print
   palette (which includes red) is artwork, a separate domain. Apply this to all
   new designer UI.
+- **Branding batch (SHIPPED 2026-11-30).** (1) **Logo**: `app/components/BrandLogo.tsx` is GENERATED from the
+  pristine `public/brand/tshirt-deli-logo.svg` (10 paths, `fill` → `currentColor`, so it takes the surrounding
+  text color); it sits beside the `app.name` wordmark (`BrandMark`) in the desktop designer header, the order-page
+  header and the admin login — not the mobile header (no brand there today) and not the admin header (one line if
+  wanted). (2) **Transparent mockups**: Denise re-exported the mockup library with transparent backgrounds
+  (rolling in through Templates → Mockups re-import from 2026-11-30). The designer stage shows the garment on its
+  light-grey working surface — **KEPT GREY on purpose** (neutral for judging garment colors; don't make it
+  cream). The preview composite (`exportCanvasPNG`) now paints **`BRAND_CREAM` #f2ebdd** (the store theme's page
+  background) behind everything, and that composite IS the cart thumbnail (Shopify product media), the order-page
+  preview, My Designs and the admin order tiles — all of which sit on `bg-cream` tiles so image and tile read as
+  one surface. Previews composited BEFORE this change keep their white background until the design is re-saved.
+  The Supabase WebP display transform keeps alpha (verified). (3) **Framing**: the admin's ⚠ badges only catch an
+  ASPECT change, so a re-export that moved the garment at the same size is invisible to them — the check is a
+  sweep of every mockup file (garment alpha bounding box vs each zone's print areas, 20 px tolerance; scratchpad
+  `framing-all.mjs` on 2026-11-30, may be cleared — ~15 min for 275 files). Re-run it after any bulk re-export.
 
 ### TypeScript Usage
 - **Interfaces** for component props and API responses (inline, not in separate files)
@@ -453,7 +472,8 @@ trusting a read, ask "what does this surface refuse to show me?"
   2.3 MB at full 3000×4000. The rendition is pre-flighted with a HEAD so a Cloudinary refusal shows its own
   reason, and the failure notice strips URLs. The rendition IS the bench's cut source (no
   `_cutFromDifferentSource` flag). Both accept lists + the formats string list HEIC. iOS already converted
-  HEIC to JPEG for a file input that omitted it, so this mostly serves desktop/AirDropped and Android HEIC. D-20: the Size number is canvas px; the panels now show
+  HEIC to JPEG for a file input that omitted it, so this mostly serves desktop/AirDropped and Android HEIC.
+  **Confirmed working with the real iPhone file by Denise, 2026-11-30 — closed.** D-20: the Size number is canvas px; the panels now show
   "≈ w × h in on the garment" for the selected text (`textInchesFor`: placed px ÷ box px × the template's
   inches — the low-res math; nothing shown for legacy metafield products). D-19: when `reWrapText` breaks a line
   the customer didn't type, the panels show "Wrapped to N lines to fit…" (`wrapNoteFor`: rendered lines vs

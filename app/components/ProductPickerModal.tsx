@@ -143,7 +143,7 @@ export default function ProductPickerModal({
                   <button
                     type="button"
                     onClick={() => onPick(p)}
-                    className="flex w-full items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-left text-sm font-medium text-gray-900 transition-colors hover:border-[#dd3333] hover:bg-gray-50"
+                    className="flex w-full items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-left text-sm font-medium text-gray-900 transition-colors hover:border-brand hover:bg-gray-50"
                   >
                     {p.image ? (
                       // Garment mockups are portrait — object-contain on a white tile shows the WHOLE

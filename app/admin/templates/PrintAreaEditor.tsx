@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import type { Tables } from '@/types/database'
 import { ZONE_LABELS, MIN_MOCKUP_PX } from '../../lib/mockupFilename'
 import { bezierControlFromPeak } from '../../lib/curvePath'
+import { BRAND_RED } from '../../lib/brand'
 
 type AreaRow = Tables<'product_template_print_areas'>
 
@@ -402,22 +403,22 @@ export default function PrintAreaEditor({
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">Print areas</h2>
+        <h2 className="text-sm font-mono uppercase tracking-widest text-brand">Print areas</h2>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded border border-gray-300 overflow-hidden">
             {SIDES.map(s => (
               <button key={s} onClick={() => switchSide(s)}
-                className={`px-2.5 py-1 text-xs font-mono whitespace-nowrap ${side === s ? 'bg-[#dd3333] text-white' : 'bg-white text-black hover:bg-gray-50'}`}>
+                className={`px-2.5 py-1 text-xs font-mono whitespace-nowrap ${side === s ? 'bg-brand text-white' : 'bg-white text-black hover:bg-gray-50'}`}>
                 {sideLabel(s)}
               </button>
             ))}
           </div>
           <button onClick={addArea}
-            className="px-3 py-1 rounded text-xs font-mono bg-white text-[#dd3333] border border-[#dd3333] hover:bg-red-50 whitespace-nowrap">
+            className="px-3 py-1 rounded text-xs font-mono bg-white text-brand border border-brand hover:bg-red-50 whitespace-nowrap">
             + Add area ({sideLabel(side)})
           </button>
           <button onClick={save} disabled={saving}
-            className="px-4 py-1.5 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 disabled:opacity-60">
+            className="px-4 py-1.5 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark disabled:opacity-60">
             {saving ? 'Saving…' : 'Save print areas'}
           </button>
         </div>
@@ -430,7 +431,7 @@ export default function PrintAreaEditor({
             <div className="flex gap-2 mb-2 flex-wrap">
               {images.map((url, i) => (
                 <button key={url} onClick={() => switchImg(i)}
-                  className={`w-10 h-10 rounded border overflow-hidden ${i === imgIdx ? 'border-[#dd3333] ring-1 ring-[#dd3333]' : 'border-gray-300'}`}>
+                  className={`w-10 h-10 rounded border overflow-hidden ${i === imgIdx ? 'border-brand ring-1 ring-brand' : 'border-gray-300'}`}>
                   <img src={url} alt={`mockup ${i + 1}`} className="w-full h-full object-cover" />
                 </button>
               ))}
@@ -476,7 +477,7 @@ export default function PrintAreaEditor({
                       width: a.width_px * scale, height: a.height_px * scale,
                       cursor: 'move',
                     }}
-                    className={`border-2 ${isSel ? 'border-[#dd3333] bg-[#dd3333]/10' : 'border-blue-500 bg-blue-500/5'}`}
+                    className={`border-2 ${isSel ? 'border-brand bg-brand/10' : 'border-blue-500 bg-blue-500/5'}`}
                   >
                     <span className="absolute -top-5 left-0 text-[10px] font-mono bg-white/90 px-1 rounded border border-gray-200 whitespace-nowrap">
                       {a.name}
@@ -485,7 +486,7 @@ export default function PrintAreaEditor({
                       onPointerDown={e => startDrag(a, 'resize', e)}
                       title="Resize"
                       style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, cursor: 'nwse-resize' }}
-                      className={`rounded-sm border ${isSel ? 'bg-[#dd3333] border-white' : 'bg-blue-500 border-white'}`}
+                      className={`rounded-sm border ${isSel ? 'bg-brand border-white' : 'bg-blue-500 border-white'}`}
                     />
                   </div>
                 )
@@ -497,7 +498,7 @@ export default function PrintAreaEditor({
                     style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>
                     <path
                       d={`M ${selectedArc.p0.x * scale} ${selectedArc.p0.y * scale} Q ${selectedArcControl.x * scale} ${selectedArcControl.y * scale} ${selectedArc.p2.x * scale} ${selectedArc.p2.y * scale}`}
-                      fill="none" stroke="#dd3333" strokeWidth={2} strokeDasharray="6 4" />
+                      fill="none" stroke={BRAND_RED} strokeWidth={2} strokeDasharray="6 4" />
                   </svg>
                   {(['p0', 'peak', 'p2'] as const).map(k => {
                     const pt = selectedArc[k]
@@ -507,7 +508,7 @@ export default function PrintAreaEditor({
                         onPointerDown={e => startArcDrag(selected._key, k, e)}
                         title={isPeak ? 'Bulge — drag up for a deeper frown ∩, down for a smile ∪' : 'Arc end — drag to move where the text starts/ends'}
                         style={{ position: 'absolute', left: pt.x * scale - 7, top: pt.y * scale - 7, width: 14, height: 14, cursor: 'grab', borderRadius: '50%', touchAction: 'none' }}
-                        className={isPeak ? 'bg-amber-400 border-2 border-white shadow' : 'bg-[#dd3333] border-2 border-white shadow'} />
+                        className={isPeak ? 'bg-amber-400 border-2 border-white shadow' : 'bg-brand border-2 border-white shadow'} />
                     )
                   })}
                 </>
@@ -542,7 +543,7 @@ export default function PrintAreaEditor({
             {visibleAreas.map(a => (
               <button key={a._key} onClick={() => setSelectedKey(a._key)}
                 className={`text-left px-3 py-2 rounded text-xs font-mono border ${
-                  a._key === selectedKey ? 'border-[#dd3333] bg-red-50 text-black' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                  a._key === selectedKey ? 'border-brand bg-red-50 text-black' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                 }`}>
                 {a.name} · {methodLabel(a.print_method)} · {a.width_in}×{a.height_in}in
                 {aspectMismatch(a) && <span className="text-amber-600" title="Inches don't match the box shape — text may distort"> ⚠</span>}
@@ -557,13 +558,13 @@ export default function PrintAreaEditor({
                   <label className="text-[10px] text-gray-600 font-mono uppercase">Name</label>
                   <input value={selected.name}
                     onChange={e => patch(selected._key, { name: e.target.value })}
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333]" />
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand" />
                 </div>
                 <div>
                   <label className="text-[10px] text-gray-600 font-mono uppercase">Side</label>
                   <select value={selected.side}
                     onChange={e => patch(selected._key, { side: e.target.value })}
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333]">
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand">
                     {SIDES.map(s => <option key={s} value={s}>{sideLabel(s)}</option>)}
                   </select>
                 </div>
@@ -571,7 +572,7 @@ export default function PrintAreaEditor({
                   <label className="text-[10px] text-gray-600 font-mono uppercase">Method</label>
                   <select value={selected.print_method}
                     onChange={e => patch(selected._key, { print_method: e.target.value })}
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333]">
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand">
                     {supportedMethods.map(k => <option key={k} value={k}>{methodLabel(k)}</option>)}
                   </select>
                 </div>
@@ -581,7 +582,7 @@ export default function PrintAreaEditor({
                     <label className="text-[10px] text-gray-600 font-mono uppercase">{f.replace('_', ' ')}</label>
                     <input type="number" value={selected[f]}
                       onChange={e => patch(selected._key, { [f]: Math.max(0, parseInt(e.target.value) || 0) })}
-                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333]" />
+                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand" />
                   </div>
                 ))}
 
@@ -590,7 +591,7 @@ export default function PrintAreaEditor({
                     <label className="text-[10px] text-gray-600 font-mono uppercase">{f.replace('_', ' ')}</label>
                     <input type="number" step="0.05" value={selected[f]}
                       onChange={e => patch(selected._key, { [f]: Math.max(0, parseFloat(e.target.value) || 0) })}
-                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333]" />
+                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand" />
                   </div>
                 ))}
 
@@ -614,7 +615,7 @@ export default function PrintAreaEditor({
                   <input value={selected.preset_label ?? ''}
                     onChange={e => patch(selected._key, { preset_label: e.target.value })}
                     placeholder="e.g. Men's Print Area 12x16"
-                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-[#dd3333] placeholder-gray-400" />
+                    className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono mt-1 outline-none focus:border-brand placeholder-gray-400" />
                 </div>
 
                 {/* Type-on-path arc (Z-hp): DRAW the curve on the mockup — supersedes the degrees value below. */}
@@ -622,15 +623,15 @@ export default function PrintAreaEditor({
                   <div className="col-span-2 rounded border border-gray-200 bg-gray-50 p-2">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-[10px] text-gray-600 font-mono uppercase">
-                        Curve arc {selected.curve_path && <span className="text-[#dd3333]">· active</span>}
+                        Curve arc {selected.curve_path && <span className="text-brand">· active</span>}
                       </label>
                       {selected.curve_path
                         ? <button type="button" onClick={clearArc} className="rounded border border-gray-300 bg-white px-2 py-0.5 text-[11px] font-mono text-red-600 hover:bg-red-50">Clear arc</button>
-                        : <button type="button" onClick={addArc} className="rounded border border-[#dd3333] bg-white px-2 py-0.5 text-[11px] font-mono text-[#dd3333] hover:bg-red-50">+ Draw arc</button>}
+                        : <button type="button" onClick={addArc} className="rounded border border-brand bg-white px-2 py-0.5 text-[11px] font-mono text-brand hover:bg-red-50">+ Draw arc</button>}
                     </div>
                     <p className="text-[11px] text-gray-500 leading-snug mt-1">
                       {selected.curve_path
-                        ? <>Drag the two <span className="text-[#dd3333] font-semibold">red ends</span> and the <span className="text-amber-600 font-semibold">amber bulge</span> on the mockup to shape the arc the text follows. This <strong>overrides</strong> the degrees value below.</>
+                        ? <>Drag the two <span className="text-brand font-semibold">red ends</span> and the <span className="text-amber-600 font-semibold">amber bulge</span> on the mockup to shape the arc the text follows. This <strong>overrides</strong> the degrees value below.</>
                         : <>Draw the exact path the text follows on the mockup — best for real-photo caps. Drop a default frown, then drag its ends + bulge. (Overrides the degrees setting below.)</>}
                     </p>
                   </div>
@@ -645,7 +646,7 @@ export default function PrintAreaEditor({
                         value={selected.curve_degrees ?? ''}
                         onChange={e => { const v = e.target.value; patch(selected._key, { curve_degrees: v === '' ? null : Math.max(-360, Math.min(360, parseInt(v) || 0)) }) }}
                         placeholder="45"
-                        className="w-24 shrink-0 bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono outline-none focus:border-[#dd3333] placeholder-gray-400" />
+                        className="w-24 shrink-0 bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono outline-none focus:border-brand placeholder-gray-400" />
                       <span className="text-[11px] text-gray-500 leading-snug">
                         How far the text arcs to follow the cap opening. <strong>Positive = frown ∩</strong> (over the opening), negative = smile ∪; a bigger number = a deeper curve (try 80–120 for a tight follow). Blank uses the default <strong>45</strong> (gentle frown). If a deep curve shrinks the text, increase this zone&apos;s <strong>height (in)</strong> to give the arc room.
                       </span>

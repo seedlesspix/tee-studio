@@ -238,10 +238,10 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5 mt-6">
       <div className="flex items-center justify-between mb-1">
-        <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">Colors</h2>
+        <h2 className="text-sm font-mono uppercase tracking-widest text-brand">Colors</h2>
         <button onClick={handleSaveAll} disabled={savingAll || dirtyCount === 0}
           className={`px-4 py-1.5 rounded text-xs font-mono transition-all ${
-            dirtyCount > 0 ? 'bg-[#dd3333] text-white hover:bg-red-700' : 'bg-gray-100 text-gray-400 cursor-default'
+            dirtyCount > 0 ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-100 text-gray-400 cursor-default'
           }`}>
           {savingAll ? 'Saving…' : `Save all${dirtyCount ? ` (${dirtyCount})` : ''}`}
         </button>
@@ -294,17 +294,17 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
                 <input value={r.hex}
                   onChange={e => setRow(r.color_name, { hex: e.target.value, autofilled: false })}
                   placeholder="#1a2b3c"
-                  className="w-24 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono placeholder-gray-400" />
+                  className="w-24 bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono placeholder-gray-400" />
 
                 {r.autofilled && (
                   <span className="text-[10px] font-mono text-amber-600 whitespace-nowrap" title="Prefilled from another template — save to confirm">• autofilled</span>
                 )}
                 {noImg.has(r.color_name) && (
-                  <span className="text-[10px] font-mono text-[#dd3333] whitespace-nowrap"
+                  <span className="text-[10px] font-mono text-brand whitespace-nowrap"
                     title="No product mockup filename matched this color — the designer shows the product's featured image instead. Check the image filenames in Shopify.">⚠ no image matched</span>
                 )}
                 {staleColors.has(r.color_name) && (
-                  <span className="text-[10px] font-mono text-[#dd3333] whitespace-nowrap"
+                  <span className="text-[10px] font-mono text-brand whitespace-nowrap"
                     title="This color is no longer on the Shopify product, so the designer won't offer it — this swatch assignment is orphaned. Click Remove to clean it up, or re-add the color in Shopify.">⚠ not in Shopify</span>
                 )}
 
@@ -320,7 +320,7 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
                         className="px-2 py-1 rounded text-[10px] font-mono bg-white text-red-600 border border-gray-300 hover:bg-red-50 hover:border-red-300">✕</button>
                     </div>
                   ) : (
-                    <label className="px-2.5 py-1.5 rounded text-[11px] font-mono bg-white text-gray-800 border border-gray-300 hover:border-[#dd3333] cursor-pointer whitespace-nowrap">
+                    <label className="px-2.5 py-1.5 rounded text-[11px] font-mono bg-white text-gray-800 border border-gray-300 hover:border-brand cursor-pointer whitespace-nowrap">
                       {uploading === r.color_name ? 'Uploading…' : 'Upload swatch'}
                       <input type="file" accept="image/png" className="hidden"
                         onChange={e => { const f = e.target.files?.[0]; if (f) handleUpload(r, f); e.target.value = '' }} />
@@ -328,7 +328,7 @@ export default function TemplateColorsEditor({ templateId, shopifyProductId, onM
                   )}
                   <button onClick={() => handleSaveRow(r)} disabled={savingRow === r.color_name || !dirty}
                     className={`px-3 py-1.5 rounded text-xs font-mono transition-all ${
-                      dirty ? 'bg-[#dd3333] text-white hover:bg-red-700' : 'bg-gray-100 text-gray-400 cursor-default'
+                      dirty ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-100 text-gray-400 cursor-default'
                     }`}>
                     {savingRow === r.color_name ? '…' : dirty ? 'Save' : 'Saved ✓'}
                   </button>

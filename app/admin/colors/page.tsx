@@ -204,7 +204,7 @@ export default function ColorsAdmin() {
 
         {message && (
           <div className={`fixed top-6 right-6 px-4 py-3 rounded font-mono text-sm z-50 ${
-            message.type === 'success' ? 'bg-[#dd3333] text-white' : 'bg-red-600 text-white'
+            message.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}>
             {message.text}
           </div>
@@ -217,13 +217,13 @@ export default function ColorsAdmin() {
             {methodKeys.map(method => (
               <div key={method}>
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">
+                  <h2 className="text-sm font-mono uppercase tracking-widest text-brand">
                     {labelFor(method)}
                     <span className="text-gray-400 ml-2">{grouped[method].length}</span>
                   </h2>
                   {addingFor !== method && (
                     <button onClick={() => openAdd(method)}
-                      className="text-xs text-[#dd3333] font-mono hover:text-red-700 transition-all">+ Add color</button>
+                      className="text-xs text-brand font-mono hover:text-red-700 transition-all">+ Add color</button>
                   )}
                 </div>
 
@@ -237,16 +237,16 @@ export default function ColorsAdmin() {
                           <div className="flex flex-col shrink-0">
                             <button onClick={() => moveColor(row, 'top')} disabled={i === 0 || reordering}
                               title="Move to top"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤒</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤒</button>
                             <button onClick={() => moveColor(row, 'up')} disabled={i === 0 || reordering}
                               title="Move up"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▲</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▲</button>
                             <button onClick={() => moveColor(row, 'down')} disabled={i === arr.length - 1 || reordering}
                               title="Move down"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▼</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▼</button>
                             <button onClick={() => moveColor(row, 'bottom')} disabled={i === arr.length - 1 || reordering}
                               title="Move to bottom"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤓</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤓</button>
                           </div>
                           <input
                             type="color"
@@ -260,7 +260,7 @@ export default function ColorsAdmin() {
                             <input
                               value={v.label}
                               onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...v, label: e.target.value } }))}
-                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1"
                             />
                           </div>
                           <div className="w-28 shrink-0">
@@ -269,7 +269,7 @@ export default function ColorsAdmin() {
                               value={v.hex}
                               onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...v, hex: e.target.value } }))}
                               placeholder="#1a2b3c"
-                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                             />
                           </div>
                           <div className="flex flex-col gap-2 shrink-0">
@@ -280,7 +280,7 @@ export default function ColorsAdmin() {
                               onClick={() => saveRow(row)}
                               disabled={saving !== row.id && !rowDirty(row)}
                               className={`px-3 py-2 rounded text-xs font-mono transition-all ${
-                                rowDirty(row) ? 'bg-[#dd3333] text-white hover:bg-red-700' : 'bg-gray-100 text-gray-400 cursor-default'
+                                rowDirty(row) ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-100 text-gray-400 cursor-default'
                               }`}
                             >
                               {saving === row.id ? '...' : rowDirty(row) ? 'Save' : 'Saved ✓'}
@@ -306,7 +306,7 @@ export default function ColorsAdmin() {
                   )}
 
                   {addingFor === method && (
-                    <div className="bg-white border border-[#dd3333] rounded-lg p-3">
+                    <div className="bg-white border border-brand rounded-lg p-3">
                       <div className="flex items-end gap-3 flex-wrap">
                         <div className="shrink-0">
                           <label className="text-[10px] text-gray-600 font-mono uppercase block mb-1">Pick</label>
@@ -323,7 +323,7 @@ export default function ColorsAdmin() {
                             value={newColor.label}
                             onChange={e => setNewColor(prev => ({ ...prev, label: e.target.value }))}
                             placeholder="e.g. Navy"
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                           />
                         </div>
                         <div className="w-28">
@@ -332,12 +332,12 @@ export default function ColorsAdmin() {
                             value={newColor.hex}
                             onChange={e => setNewColor(prev => ({ ...prev, hex: e.target.value }))}
                             placeholder="#1a2b3c"
-                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1 placeholder-gray-400"
+                            className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1 placeholder-gray-400"
                           />
                         </div>
                         <div className="flex gap-2">
                           <button onClick={() => createColor(method)} disabled={creating}
-                            className="px-3 py-2 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-60">
+                            className="px-3 py-2 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-60">
                             {creating ? '...' : 'Add'}
                           </button>
                           <button onClick={() => setAddingFor(null)}

@@ -107,13 +107,13 @@ export default function MobileTextBand({
               ref={textInputRef}
               onChange={e => handleTextInputChange(e.target.value)}
               placeholder={t('designer.text.type_placeholder', 'Type something…  ↵ for a new line')}
-              className="min-h-0 flex-1 w-full resize-none rounded border border-gray-200 bg-gray-100 px-3 py-2 text-base leading-snug text-gray-900 outline-none focus:border-[#dd3333]"
+              className="min-h-0 flex-1 w-full resize-none rounded border border-gray-200 bg-gray-100 px-3 py-2 text-base leading-snug text-gray-900 outline-none focus:border-brand"
             />
             {wrapNote && <p className="text-[11px] leading-snug text-amber-800">{wrapNote}</p>}
             {selectedObjectType === 'text' && (
               <button
                 onClick={startNewText}
-                className="shrink-0 rounded border border-gray-300 py-1.5 text-xs text-gray-700 transition-colors hover:border-[#dd3333] hover:text-[#dd3333]"
+                className="shrink-0 rounded border border-gray-300 py-1.5 text-xs text-gray-700 transition-colors hover:border-brand hover:text-brand"
               >
                 {t('designer.text.add_another', '+ Add another text')}
               </button>
@@ -182,13 +182,13 @@ export default function MobileTextBand({
                 <span className="font-mono text-xs uppercase tracking-widest text-gray-700">{t('designer.text.size_label', 'Size')}</span>
                 <ClampedNumberInput value={fontSize} min={20} max={200} onCommit={setFontSize}
                   ariaLabel={t('designer.text.size_label', 'Size')}
-                  className="w-16 rounded border border-gray-200 bg-gray-100 px-2 py-1 text-center text-sm text-gray-900 outline-none focus:border-[#dd3333]"
+                  className="w-16 rounded border border-gray-200 bg-gray-100 px-2 py-1 text-center text-sm text-gray-900 outline-none focus:border-brand"
                 />
               </div>
               <input
                 type="range" min={20} max={200} step={2} value={fontSize}
                 onChange={e => setFontSize(Number(e.target.value))}
-                className="w-full accent-[#dd3333]"
+                className="w-full accent-brand"
               />
               {textInches && (
                 <p className="text-right text-[10px] text-gray-500">
@@ -205,7 +205,7 @@ export default function MobileTextBand({
               <input
                 type="range" min={-5} max={30} value={letterSpacing}
                 onChange={e => setLetterSpacing(Number(e.target.value))}
-                className="w-full accent-[#dd3333]"
+                className="w-full accent-brand"
               />
             </div>
             {/* Line Spacing — multi-line only, hidden on curved (matches desktop) */}
@@ -218,7 +218,7 @@ export default function MobileTextBand({
                 <input
                   type="range" min={0.8} max={2.5} step={0.05} value={lineHeight}
                   onChange={e => setLineHeight(Number(e.target.value))}
-                  className="w-full accent-[#dd3333]"
+                  className="w-full accent-brand"
                 />
               </div>
             )}
@@ -292,7 +292,7 @@ export default function MobileTextBand({
                 type="range" min={-360} max={360} value={curveAmount}
                 onChange={e => setCurveAmount(Number(e.target.value))}
                 disabled={textIsMultiline}
-                className="min-w-0 flex-1 accent-[#dd3333] disabled:opacity-40"
+                className="min-w-0 flex-1 accent-brand disabled:opacity-40"
               />
               <button
                 onClick={() => setCurveAmount(0)}

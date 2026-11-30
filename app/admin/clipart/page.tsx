@@ -6,7 +6,7 @@ import type { Tables } from '@/types/database'
 import { matchesArtSearch, sortArt, ART_SORTS, type ArtSort } from '../../lib/artSearch'
 
 type Category = Tables<'clipart_categories'>
-const BTN_CAT = 'px-1 leading-none text-[11px] hover:text-[#dd3333] disabled:opacity-25 transition-all'
+const BTN_CAT = 'px-1 leading-none text-[11px] hover:text-brand disabled:opacity-25 transition-all'
 type ClipartItem = Tables<'clipart_items'>
 
 const METHODS: { key: string; label: string }[] = [
@@ -342,7 +342,7 @@ export default function ClipartAdmin() {
 
         {message && (
           <div className={`fixed top-6 right-6 px-4 py-3 rounded font-mono text-sm z-50 ${
-            message.type === 'success' ? 'bg-[#dd3333] text-white' : 'bg-red-600 text-white'
+            message.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}>
             {message.text}
           </div>
@@ -355,7 +355,7 @@ export default function ClipartAdmin() {
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-mono uppercase tracking-widest text-gray-600">Categories</h2>
               <button onClick={() => setShowNewCategory(!showNewCategory)}
-                className="text-xs text-[#dd3333] font-mono hover:text-red-700 transition-all">+ New</button>
+                className="text-xs text-brand font-mono hover:text-red-700 transition-all">+ New</button>
             </div>
 
             {showNewCategory && (
@@ -365,10 +365,10 @@ export default function ClipartAdmin() {
                   onChange={e => setNewCategoryName(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && createCategory()}
                   placeholder="Category name..."
-                  className="flex-1 bg-white border border-[#dd3333] rounded px-2 py-1 text-xs text-black outline-none font-mono"
+                  className="flex-1 bg-white border border-brand rounded px-2 py-1 text-xs text-black outline-none font-mono"
                 />
                 <button onClick={createCategory}
-                  className="px-2 py-1 bg-[#dd3333] text-white rounded text-xs font-mono font-bold hover:bg-red-700 transition-all">
+                  className="px-2 py-1 bg-brand text-white rounded text-xs font-mono font-bold hover:bg-brand-dark transition-all">
                   Add
                 </button>
               </div>
@@ -382,7 +382,7 @@ export default function ClipartAdmin() {
                 const selected = selectedCategory === cat.id
                 const count = catStats.count[cat.id] ?? 0
                 return (
-                  <div key={cat.id} className={`flex items-center gap-1 rounded pr-1 ${selected ? 'bg-[#dd3333] text-white' : 'bg-gray-100 text-black'} ${cat.is_active ? '' : 'opacity-60'}`}>
+                  <div key={cat.id} className={`flex items-center gap-1 rounded pr-1 ${selected ? 'bg-brand text-white' : 'bg-gray-100 text-black'} ${cat.is_active ? '' : 'opacity-60'}`}>
                     <div className={`flex flex-col shrink-0 pl-1 ${selected ? 'text-white/80' : ''}`}>
                       <div className="flex">
                         <button onClick={() => moveCategory(cat, 'top')} disabled={i === 0 || catBusy} title="Move to top" className={BTN_CAT}>⤒</button>
@@ -403,21 +403,21 @@ export default function ClipartAdmin() {
                           if (e.key === 'Escape') { cancelRenameRef.current = true; e.currentTarget.blur() } // discard
                         }}
                         onBlur={() => renameCategory(cat)}
-                        className="min-w-0 flex-1 rounded border border-[#dd3333] bg-white px-2 py-1 text-xs font-mono text-black outline-none"
+                        className="min-w-0 flex-1 rounded border border-brand bg-white px-2 py-1 text-xs font-mono text-black outline-none"
                       />
                     ) : (
                       <button onClick={() => setSelectedCategory(cat.id)}
-                        className={`min-w-0 flex-1 truncate px-2 py-2 text-left text-xs font-mono transition-all ${selected ? 'font-bold' : 'hover:text-[#dd3333]'}`}>
+                        className={`min-w-0 flex-1 truncate px-2 py-2 text-left text-xs font-mono transition-all ${selected ? 'font-bold' : 'hover:text-brand'}`}>
                         {cat.name}{cat.is_active ? '' : ' (off)'}
                       </button>
                     )}
                     <span className={`shrink-0 text-[10px] font-mono tabular-nums ${selected ? 'text-white/80' : 'text-gray-500'}`} title="Art in this category">{count}</span>
                     <button onClick={() => { setEditingCat(cat.id); setEditName(cat.name) }} title="Rename (live for customers immediately)"
-                      className={`shrink-0 px-1 text-[11px] ${selected ? 'text-white/80 hover:text-white' : 'text-gray-500 hover:text-[#dd3333]'}`}>✎</button>
+                      className={`shrink-0 px-1 text-[11px] ${selected ? 'text-white/80 hover:text-white' : 'text-gray-500 hover:text-brand'}`}>✎</button>
                     <button onClick={() => toggleCategoryActive(cat)} title={cat.is_active ? 'Turn off — hides this category and any art that lives only here from customers' : 'Turn on'}
-                      className={`shrink-0 px-1 text-[11px] ${selected ? 'text-white/80 hover:text-white' : cat.is_active ? 'text-gray-700 hover:text-[#dd3333]' : 'text-gray-400 hover:text-[#dd3333]'}`}>{cat.is_active ? '●' : '○'}</button>
+                      className={`shrink-0 px-1 text-[11px] ${selected ? 'text-white/80 hover:text-white' : cat.is_active ? 'text-gray-700 hover:text-brand' : 'text-gray-400 hover:text-brand'}`}>{cat.is_active ? '●' : '○'}</button>
                     <button onClick={() => deleteCategory(cat)} disabled={count > 0} title={count > 0 ? 'Only an empty category can be deleted — turn it off instead' : 'Delete this empty category'}
-                      className={`shrink-0 px-1 text-[11px] disabled:opacity-25 ${selected ? 'text-white/80 hover:text-white' : 'text-gray-500 hover:text-[#dd3333]'}`}>🗑</button>
+                      className={`shrink-0 px-1 text-[11px] disabled:opacity-25 ${selected ? 'text-white/80 hover:text-white' : 'text-gray-500 hover:text-brand'}`}>🗑</button>
                   </div>
                 )
               })}
@@ -432,7 +432,7 @@ export default function ClipartAdmin() {
               onDragOver={e => e.preventDefault()}
               onDrop={e => { e.preventDefault(); handleUpload(e.dataTransfer.files) }}
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-gray-300 rounded-lg p-6 mb-6 text-center cursor-pointer hover:border-[#dd3333] transition-all group bg-gray-50">
+              className="border-2 border-dashed border-gray-300 rounded-lg p-6 mb-6 text-center cursor-pointer hover:border-brand transition-all group bg-gray-50">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -442,10 +442,10 @@ export default function ClipartAdmin() {
                 onChange={e => handleUpload(e.target.files)}
               />
               {uploading ? (
-                <p className="text-[#dd3333] font-mono text-sm">Uploading...</p>
+                <p className="text-brand font-mono text-sm">Uploading...</p>
               ) : (
                 <>
-                  <p className="text-black font-mono text-sm group-hover:text-[#dd3333] transition-all">
+                  <p className="text-black font-mono text-sm group-hover:text-brand transition-all">
                     Drop art files here or click to upload
                   </p>
                   <p className="text-gray-500 font-mono text-xs mt-1">
@@ -468,7 +468,7 @@ export default function ClipartAdmin() {
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search this category — name, tag, or Design #"
-                    className="w-full bg-white border border-gray-300 rounded px-3 py-1.5 pr-8 text-sm text-black outline-none focus:border-[#dd3333] font-mono placeholder-gray-400"
+                    className="w-full bg-white border border-gray-300 rounded px-3 py-1.5 pr-8 text-sm text-black outline-none focus:border-brand font-mono placeholder-gray-400"
                   />
                   {search && (
                     <button type="button" onClick={() => setSearch('')} aria-label="Clear search"
@@ -478,7 +478,7 @@ export default function ClipartAdmin() {
                 <label className="flex items-center gap-2 text-xs font-mono text-gray-600">
                   Sort
                   <select value={sortBy} onChange={e => changeSort(e.target.value as ArtSort)}
-                    className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-[#dd3333]">
+                    className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-brand">
                     {ART_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </label>
@@ -539,7 +539,7 @@ export default function ClipartAdmin() {
                     <label
                       title="Tick for white or very light designs. A Grab 'n Go link then opens the garment in its darkest color so the design is visible on arrival, and the catalog image renders it on a black tee."
                       className="flex items-center gap-1.5 text-[10px] font-mono text-black cursor-pointer">
-                      <input type="checkbox" checked={!!item.is_light} onChange={() => toggleLight(item)} className="accent-[#dd3333]" />
+                      <input type="checkbox" checked={!!item.is_light} onChange={() => toggleLight(item)} className="accent-brand" />
                       {t('admin.light_artwork', 'Light artwork — show on a dark garment')}
                     </label>
 
@@ -557,7 +557,7 @@ export default function ClipartAdmin() {
                               type="checkbox"
                               checked={(item.category_ids || []).includes(cat.id)}
                               onChange={() => toggleCategory(item, cat.id)}
-                              className="accent-[#dd3333]"
+                              className="accent-brand"
                             />
                             {cat.name}
                           </label>
@@ -571,12 +571,12 @@ export default function ClipartAdmin() {
                       onChange={e => setTagInputs(prev => ({ ...prev, [item.id]: e.target.value }))}
                       onKeyDown={e => e.key === 'Enter' && saveItem(item.id)}
                       placeholder="tags, comma, separated"
-                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-[10px] text-black outline-none focus:border-[#dd3333] font-mono placeholder-gray-400"
+                      className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-[10px] text-black outline-none focus:border-brand font-mono placeholder-gray-400"
                     />
 
                     <div className="flex gap-1">
                       <button onClick={() => saveItem(item.id)}
-                        className="flex-1 py-1 rounded text-[10px] font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all">
+                        className="flex-1 py-1 rounded text-[10px] font-mono bg-brand text-white hover:bg-brand-dark transition-all">
                         {saving === item.id ? '...' : 'Save'}
                       </button>
                       <button onClick={() => toggleActive(item)}

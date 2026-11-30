@@ -195,7 +195,7 @@ export default function FontsAdmin() {
 
         {message && (
           <div className={`fixed top-6 right-6 px-4 py-3 rounded font-mono text-sm z-50 ${
-            message.type === 'success' ? 'bg-[#dd3333] text-white' : 'bg-red-600 text-white'
+            message.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}>
             {message.text}
           </div>
@@ -209,12 +209,12 @@ export default function FontsAdmin() {
               <label className="block text-[10px] text-gray-600 font-mono uppercase mb-1">File (.ttf / .otf)</label>
               <input type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf"
                 onChange={e => setUpFile(e.target.files?.[0] ?? null)}
-                className="text-xs text-black file:mr-2 file:rounded file:border-0 file:bg-[#dd3333] file:px-3 file:py-1.5 file:text-white file:font-mono file:cursor-pointer" />
+                className="text-xs text-black file:mr-2 file:rounded file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-white file:font-mono file:cursor-pointer" />
             </div>
             <div>
               <label className="block text-[10px] text-gray-600 font-mono uppercase mb-1">Font name</label>
               <input value={upLabel} onChange={e => setUpLabel(e.target.value)} placeholder="e.g. Varsity Script"
-                className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-[#dd3333] font-mono" />
+                className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-brand font-mono" />
             </div>
             <div>
               <label className="block text-[10px] text-gray-600 font-mono uppercase mb-1">Method</label>
@@ -227,10 +227,10 @@ export default function FontsAdmin() {
             <div>
               <label className="block text-[10px] text-gray-600 font-mono uppercase mb-1">Category (optional)</label>
               <input value={upCategory} onChange={e => setUpCategory(e.target.value)} placeholder="e.g. Script"
-                className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-[#dd3333] font-mono" />
+                className="bg-white border border-gray-300 rounded px-2 py-1.5 text-sm text-black outline-none focus:border-brand font-mono" />
             </div>
             <button onClick={handleUploadFont} disabled={uploading}
-              className="px-4 py-2 rounded text-sm font-mono font-bold bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-50">
+              className="px-4 py-2 rounded text-sm font-mono font-bold bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-50">
               {uploading ? 'Uploading…' : 'Upload'}
             </button>
           </div>
@@ -246,7 +246,7 @@ export default function FontsAdmin() {
             {methodKeys.map(method => (
               <div key={method}>
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333]">
+                  <h2 className="text-sm font-mono uppercase tracking-widest text-brand">
                     {labelFor(method)}
                     <span className="text-gray-400 ml-2">{grouped[method].length}</span>
                   </h2>
@@ -263,16 +263,16 @@ export default function FontsAdmin() {
                           <div className="flex flex-col shrink-0">
                             <button onClick={() => moveFont(row, 'top')} disabled={i === 0 || reordering}
                               title="Move to top"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤒</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤒</button>
                             <button onClick={() => moveFont(row, 'up')} disabled={i === 0 || reordering}
                               title="Move up"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▲</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▲</button>
                             <button onClick={() => moveFont(row, 'down')} disabled={i === arr.length - 1 || reordering}
                               title="Move down"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▼</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">▼</button>
                             <button onClick={() => moveFont(row, 'bottom')} disabled={i === arr.length - 1 || reordering}
                               title="Move to bottom"
-                              className="px-1 leading-none text-xs text-gray-500 hover:text-[#dd3333] disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤓</button>
+                              className="px-1 leading-none text-xs text-gray-500 hover:text-brand disabled:opacity-25 disabled:hover:text-gray-500 transition-all">⤓</button>
                           </div>
 
                           {/* Live preview: the label rendered in its own font */}
@@ -294,7 +294,7 @@ export default function FontsAdmin() {
                             <input
                               value={v.label}
                               onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...v, label: e.target.value } }))}
-                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                              className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-sm text-black outline-none focus:border-brand font-mono mt-1"
                             />
                             <div className="flex gap-2">
                               <div className="flex-1 min-w-0">
@@ -302,7 +302,7 @@ export default function FontsAdmin() {
                                 <input
                                   value={v.value}
                                   onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...v, value: e.target.value } }))}
-                                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-brand font-mono mt-1"
                                 />
                               </div>
                               <div className="w-32 shrink-0">
@@ -311,7 +311,7 @@ export default function FontsAdmin() {
                                   value={v.category}
                                   onChange={e => setEditValues(prev => ({ ...prev, [row.id]: { ...v, category: e.target.value } }))}
                                   placeholder="—"
-                                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-[#dd3333] font-mono mt-1"
+                                  className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-black outline-none focus:border-brand font-mono mt-1"
                                 />
                               </div>
                             </div>
@@ -325,7 +325,7 @@ export default function FontsAdmin() {
                               onClick={() => saveRow(row)}
                               disabled={saving !== row.id && !rowDirty(row)}
                               className={`px-3 py-2 rounded text-xs font-mono transition-all ${
-                                rowDirty(row) ? 'bg-[#dd3333] text-white hover:bg-red-700' : 'bg-gray-100 text-gray-400 cursor-default'
+                                rowDirty(row) ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-100 text-gray-400 cursor-default'
                               }`}
                             >
                               {saving === row.id ? '...' : rowDirty(row) ? 'Save' : 'Saved ✓'}

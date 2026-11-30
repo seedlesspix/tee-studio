@@ -7,7 +7,9 @@
 // pure selection chrome, so saves and parity hashes are unaffected.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export const HANDLE_RED = '#dd3333'  // delete — matches the brand action red
+import { BRAND_RED } from './brand'
+
+export const HANDLE_RED = BRAND_RED  // delete — the brand action red (app/lib/brand.ts)
 export const HANDLE_DARK = '#111827' // rotate + resize — near-black (Denise round 2: black, not blue)
 const RING = 'rgba(17,24,39,0.55)'   // neutral ring: visible on both white and black garments
 

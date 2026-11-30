@@ -94,7 +94,7 @@ export default function MyUploadsPanel({ uploads, loading, onPick, onDelete, hor
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={item.url} alt={item.fileName}
                   className="max-w-full max-h-full object-contain pointer-events-none" />
-                <span className="absolute inset-0 flex items-center justify-center bg-[#dd3333]/85 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-bold uppercase tracking-wide">
+                <span className="absolute inset-0 flex items-center justify-center bg-brand/85 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-bold uppercase tracking-wide">
                   {t('designer.upload.add_overlay', '+ Add')}
                 </span>
               </button>
@@ -103,7 +103,7 @@ export default function MyUploadsPanel({ uploads, loading, onPick, onDelete, hor
                 type="button"
                 onClick={() => onDelete(item.id)}
                 title={t('designer.upload.remove_tooltip', 'Remove from My Uploads')}
-                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 border border-gray-200 text-gray-500 hover:text-white hover:bg-[#dd3333] hover:border-[#dd3333] flex items-center justify-center text-[11px] leading-none shadow-sm opacity-0 group-hover:opacity-100 transition-all">
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 border border-gray-200 text-gray-500 hover:text-white hover:bg-brand hover:border-brand flex items-center justify-center text-[11px] leading-none shadow-sm opacity-0 group-hover:opacity-100 transition-all">
                 ✕
               </button>
             </div>

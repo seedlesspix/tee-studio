@@ -66,7 +66,7 @@ export default function MyDesignsDrawer({
       >
         <header className="flex items-center justify-between px-5 h-14 border-b border-gray-200 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#dd3333]">{t('designer.designs.heading', 'My Designs')}</span>
+            <span className="text-xs font-mono uppercase tracking-widest text-brand">{t('designer.designs.heading', 'My Designs')}</span>
             {designs.length > 0 && (
               <span className="text-[10px] font-mono text-gray-400">{designs.length}</span>
             )}
@@ -74,7 +74,7 @@ export default function MyDesignsDrawer({
           <button
             onClick={onClose}
             aria-label={t('designer.designs.close', 'Close')}
-            className="w-7 h-7 rounded-full text-gray-500 hover:text-white hover:bg-[#dd3333] flex items-center justify-center text-sm transition-colors"
+            className="w-7 h-7 rounded-full text-gray-500 hover:text-white hover:bg-brand flex items-center justify-center text-sm transition-colors"
           >
             ✕
           </button>
@@ -96,7 +96,7 @@ export default function MyDesignsDrawer({
               {designs.map(d => (
                 <div
                   key={d.savedId}
-                  className="group relative rounded-lg border border-gray-200 bg-white overflow-hidden hover:border-[#dd3333] transition-colors"
+                  className="group relative rounded-lg border border-gray-200 bg-white overflow-hidden hover:border-brand transition-colors"
                 >
                   <button
                     type="button"
@@ -104,14 +104,14 @@ export default function MyDesignsDrawer({
                     title={`${t('designer.designs.open', 'Open')} "${label(d)}"`}
                     className="block w-full text-left"
                   >
-                    <div className="relative aspect-square bg-gray-50 flex items-center justify-center p-2">
+                    <div className="relative aspect-square bg-cream flex items-center justify-center p-2">
                       {d.thumbnailUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={d.thumbnailUrl} alt={label(d)} className="max-w-full max-h-full object-contain" />
                       ) : (
                         <span className="text-3xl opacity-20">👕</span>
                       )}
-                      <span className="absolute inset-0 flex items-center justify-center bg-[#dd3333]/85 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-bold uppercase tracking-wide">
+                      <span className="absolute inset-0 flex items-center justify-center bg-brand/85 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-bold uppercase tracking-wide">
                         {t('designer.designs.open', 'Open')}
                       </span>
                     </div>
@@ -126,7 +126,7 @@ export default function MyDesignsDrawer({
                     type="button"
                     onClick={() => onUseOnProduct(d)}
                     title={t('designer.designs.use_tooltip', 'Use this design on another product')}
-                    className="block w-full border-t border-gray-100 px-2.5 py-1.5 text-left text-[10px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-[#dd3333]"
+                    className="block w-full border-t border-gray-100 px-2.5 py-1.5 text-left text-[10px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-brand"
                   >
                     {t('designer.designs.use_button', '↪ Use on another product')}
                   </button>
@@ -134,7 +134,7 @@ export default function MyDesignsDrawer({
                     type="button"
                     onClick={() => onDelete(d.savedId)}
                     title={t('designer.designs.remove_tooltip', 'Remove from My Designs')}
-                    className="absolute top-1.5 right-1.5 w-6 h-6 lg:w-5 lg:h-5 rounded-full bg-white/90 border border-gray-200 text-gray-500 hover:text-white hover:bg-[#dd3333] hover:border-[#dd3333] flex items-center justify-center text-[11px] leading-none shadow-sm opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-all"
+                    className="absolute top-1.5 right-1.5 w-6 h-6 lg:w-5 lg:h-5 rounded-full bg-white/90 border border-gray-200 text-gray-500 hover:text-white hover:bg-brand hover:border-brand flex items-center justify-center text-[11px] leading-none shadow-sm opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-all"
                   >
                     ✕
                   </button>

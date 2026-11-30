@@ -96,10 +96,10 @@ export default function AdminsPage() {
           type="email" value={newEmail} placeholder="name@example.com"
           onChange={e => setNewEmail(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') add() }}
-          className="flex-1 bg-white border border-gray-300 rounded px-3 py-2 text-sm text-black outline-none focus:border-[#dd3333]"
+          className="flex-1 bg-white border border-gray-300 rounded px-3 py-2 text-sm text-black outline-none focus:border-brand"
         />
         <button onClick={add} disabled={busy || !newEmail.trim()}
-          className="px-4 py-2 rounded text-sm font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-40">
+          className="px-4 py-2 rounded text-sm font-mono bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-40">
           Add admin
         </button>
       </div>

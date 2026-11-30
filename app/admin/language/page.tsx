@@ -72,7 +72,7 @@ export default function LanguageAdmin() {
         <div className="flex flex-col gap-8">
           {groups.map(({ group, items }) => (
             <div key={group}>
-              <h2 className="text-sm font-mono uppercase tracking-widest text-[#dd3333] mb-3">{group}</h2>
+              <h2 className="text-sm font-mono uppercase tracking-widest text-brand mb-3">{group}</h2>
               <div className="flex flex-col gap-3">
                 {items.map(({ key, def }) => (
                   <div key={key} className="bg-white border border-gray-200 rounded-lg p-3">
@@ -88,10 +88,10 @@ export default function LanguageAdmin() {
                       <input
                         value={currentValue(key)}
                         onChange={e => setDraft(prev => ({ ...prev, [key]: e.target.value }))}
-                        className="flex-1 bg-white border border-gray-300 rounded px-2.5 py-1.5 text-sm text-black outline-none focus:border-[#dd3333]"
+                        className="flex-1 bg-white border border-gray-300 rounded px-2.5 py-1.5 text-sm text-black outline-none focus:border-brand"
                       />
                       <button onClick={() => save(key)} disabled={!isEdited(key) || busyKey === key}
-                        className="px-3 py-1.5 rounded text-xs font-mono bg-[#dd3333] text-white hover:bg-red-700 transition-all disabled:opacity-40">
+                        className="px-3 py-1.5 rounded text-xs font-mono bg-brand text-white hover:bg-brand-dark transition-all disabled:opacity-40">
                         Save
                       </button>
                       <button onClick={() => reset(key)} disabled={!isOverridden(key) || busyKey === key}

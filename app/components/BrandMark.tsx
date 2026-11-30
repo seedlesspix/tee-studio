@@ -13,5 +13,5 @@ export default function BrandMark() {
   const sp = name.indexOf(' ')
   const first = sp === -1 ? name : name.slice(0, sp)
   const rest = sp === -1 ? '' : name.slice(sp + 1)
-  return <>{first}{rest ? <span className="text-[#dd3333]">{rest}</span> : null}</>
+  return <>{first}{rest ? <span className="text-brand">{rest}</span> : null}</>
 }

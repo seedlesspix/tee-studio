@@ -5,6 +5,7 @@ import type { Tables } from '@/types/database'
 import { type RosterEntry, rosterShirtCount } from '@/app/lib/namesNumbers'
 import Stepper from '@/app/components/Stepper'
 import BrandMark from '@/app/components/BrandMark'
+import BrandLogo from '@/app/components/BrandLogo'
 import { useT } from '@/app/components/StringsProvider'
 import Spinner from '@/app/components/Spinner'
 import { format } from '@/app/lib/uiStrings'
@@ -279,8 +280,9 @@ function OrderPage() {
     <div className="min-h-screen bg-white text-white" style={{ fontFamily: 'DM Sans, sans-serif' }}>
       {/* Header */}
       <header className="flex items-center justify-between px-6 h-14 bg-white border-b border-gray-200">
-        <div className="font-black text-xl tracking-widest text-gray-900">
-          <BrandMark />
+        <div className="flex items-center gap-3 text-gray-900">
+          <BrandLogo className="h-9 w-auto shrink-0" />
+          <span className="font-black text-xl tracking-widest"><BrandMark /></span>
         </div>
         <div className="w-32" />
       </header>
@@ -316,7 +318,7 @@ function OrderPage() {
             return (
               <div className={sides.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'max-w-sm mx-auto'}>
                 {sides.map(s => (
-                  <div key={s.key} className="bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
+                  <div key={s.key} className="bg-cream border border-gray-200 rounded-xl overflow-hidden">
                     <p className="text-xs font-mono text-gray-900 px-3 pt-3">{s.display}</p>
                     {s.blank ? (
                       <div className="flex aspect-square items-center justify-center px-4 text-center text-sm font-mono text-gray-500">
@@ -349,7 +351,7 @@ function OrderPage() {
           )}
           {/* Edit design link */}
           <a href={editUrl}
-            className="mt-4 inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-mono font-medium text-gray-900 hover:border-[#dd3333] hover:text-[#dd3333] transition-all">
+            className="mt-4 inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-mono font-medium text-gray-900 hover:border-brand hover:text-brand transition-all">
             {t('order.edit_design', '← Edit Design')}
           </a>
         </div>
@@ -403,7 +405,7 @@ function OrderPage() {
               )}
               <div className="flex justify-between font-bold border-t border-gray-200 pt-2">
                 <span className="text-gray-900 font-bold">{t('order.price_per_item', 'Price per item')}</span>
-                <span className="text-[#dd3333]">${pricePerItem.toFixed(2)}</span>
+                <span className="text-brand">${pricePerItem.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -441,10 +443,10 @@ function OrderPage() {
                     <span className="text-sm font-mono text-gray-900 font-semibold w-20 shrink-0 whitespace-nowrap">{size}</span>
                     <div className="flex items-center gap-3 bg-white border border-[#333] rounded-lg px-3 py-1.5">
                       <button onClick={() => setQuantities(q => ({ ...q, [size]: Math.max(0, (q[size] || 0) - 1) }))}
-                        className="text-gray-900 hover:text-[#dd3333] font-bold w-5 text-center text-lg leading-none">−</button>
+                        className="text-gray-900 hover:text-brand font-bold w-5 text-center text-lg leading-none">−</button>
                       <span className="text-sm font-mono w-5 text-center text-gray-900 font-bold">{quantities[size] || 0}</span>
                       <button onClick={() => setQuantities(q => ({ ...q, [size]: (q[size] || 0) + 1 }))}
-                        className="text-gray-900 hover:text-[#dd3333] font-bold w-5 text-center text-lg leading-none">+</button>
+                        className="text-gray-900 hover:text-brand font-bold w-5 text-center text-lg leading-none">+</button>
                     </div>
                     <span className="text-xs text-gray-800 font-mono w-16 text-right">
                       {quantities[size] > 0 ? `$${(quantities[size] * pricePerItem).toFixed(2)}` : ''}
@@ -464,7 +466,7 @@ function OrderPage() {
                 <span className={activeTier ? 'text-gray-500' : 'text-gray-900 font-bold'}>
                   {activeTier ? t('order.subtotal_before_discount', 'Subtotal (before discount)') : t('order.order_total', 'Order total')}
                 </span>
-                <span className={activeTier ? 'text-gray-500 line-through' : 'text-[#dd3333] text-lg font-bold'}>${total}</span>
+                <span className={activeTier ? 'text-gray-500 line-through' : 'text-brand text-lg font-bold'}>${total}</span>
               </div>
             </div>
 
@@ -490,7 +492,7 @@ function OrderPage() {
                       return (
                         <span key={tier.minQty}
                           className={`rounded-full border px-2.5 py-1 text-xs font-mono ${
-                            active ? 'border-[#dd3333] bg-red-50 text-[#dd3333] font-bold' : 'border-gray-200 bg-white text-gray-600'
+                            active ? 'border-brand bg-red-50 text-brand font-bold' : 'border-gray-200 bg-white text-gray-600'
                           }`}>
                           {tier.minQty}+ {t('order.volume_tier_save', 'save')} {tier.pct}%
                         </span>
@@ -498,15 +500,15 @@ function OrderPage() {
                     })}
                   </div>
                   {nxt ? (
-                    <p className="text-sm font-bold text-[#dd3333]">
+                    <p className="text-sm font-bold text-brand">
                       {t('order.volume_add', 'Add')} <span className="font-bold">{nxt.needed}</span> {t('order.volume_more_to_save', 'more to save')} <span className="font-bold">{nxt.tier.pct}%</span> {t('order.volume_on_order', 'on your order.')}
                     </p>
                   ) : cur ? (
-                    <p className="text-sm font-bold text-[#dd3333]">{t('order.volume_youre_getting', 'You’re getting')} <span className="font-bold">{cur.pct}{t('order.volume_pct_off', '% off')}</span> {t('order.volume_top_tier', '— the top tier. 🎉')}</p>
+                    <p className="text-sm font-bold text-brand">{t('order.volume_youre_getting', 'You’re getting')} <span className="font-bold">{cur.pct}{t('order.volume_pct_off', '% off')}</span> {t('order.volume_top_tier', '— the top tier. 🎉')}</p>
                   ) : null}
                   {cur && (
                     <div className="mt-3 flex flex-col gap-1.5">
-                      <div className="flex justify-between text-sm font-bold text-[#dd3333]">
+                      <div className="flex justify-between text-sm font-bold text-brand">
                         <span>{t('order.volume_discount_line', 'Volume discount')} ({cur.pct}%)</span>
                         <span>−${discountAmt.toFixed(2)}</span>
                       </div>
@@ -534,7 +536,7 @@ function OrderPage() {
               value={desiredBy}
               min={new Date().toISOString().slice(0, 10)}
               onChange={e => setDesiredBy(e.target.value)}
-              className="w-full sm:w-56 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333]"
+              className="w-full sm:w-56 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand"
             />
             <p className="mt-2 text-xs text-gray-500">
               {design?.print_method === 'embroidery'
@@ -567,7 +569,7 @@ function OrderPage() {
               onChange={e => setNotes(e.target.value)}
               rows={3}
               placeholder={t('order.notes_placeholder', 'Printing details for our team — e.g. exact ink color, placement notes…')}
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#dd3333] resize-y placeholder-gray-400"
+              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand resize-y placeholder-gray-400"
             />
           </div>
 
@@ -585,7 +587,7 @@ function OrderPage() {
               Cart stays disabled until it is, and the checked state is saved onto the order as dated proof. */}
           <label className="flex items-start gap-3 rounded-xl border border-gray-300 bg-gray-50 px-4 py-3 cursor-pointer">
             <input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-[#dd3333] cursor-pointer" />
+              className="mt-0.5 h-5 w-5 shrink-0 accent-brand cursor-pointer" />
             <span className="text-xs leading-relaxed text-gray-700">
               {t('order.ack_label', "I've double-checked my design — spelling, image quality, and placement. What I see on screen is exactly what T-Shirt Deli will be cooking up, and they can't fix errors in my artwork or text after I order. For the sharpest print, I'm using high-resolution images.")}
             </span>
@@ -600,7 +602,7 @@ function OrderPage() {
           <button onClick={() => handleAddToCart()} disabled={adding}
             className={`w-full py-4 rounded-xl font-black text-lg tracking-wide transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
               (totalQty > 0 && acknowledged && !(nnActive && badRosterSizes.length > 0))
-                ? 'bg-[#dd3333] text-white hover:bg-red-600'
+                ? 'bg-brand text-white hover:bg-brand-dark'
                 : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
             }`}>
             {adding
