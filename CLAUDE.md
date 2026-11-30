@@ -412,7 +412,11 @@ trusting a read, ask "what does this surface refuse to show me?"
   mockup natural-size probe runs in parallel with the template fetch and uses `crossOrigin='anonymous'`, so it
   shares the stage `<img>`'s request/cache entry instead of a second 1.2 MB download. (3) **WebP display
   mockups** — `zoneGarmentUrl` / `zoneOverlayUrl` rewrite managed Supabase URLs through the image-transform
-  endpoint (`/storage/v1/render/image/public/…?width=1400&format=webp`, `app/lib/mockupDisplay.ts`; ~60–105 KB
+  endpoint (`/storage/v1/render/image/public/…?width=1400&height=1400&resize=contain&format=webp` — BOTH
+  dimensions AND `resize=contain`: `width` alone means the default `resize=cover`, which keeps the source height
+  and crops the sides, so a 2000×2000 mockup came back 1400×2000 and the shirt rendered as a center strip
+  stretched past the stage with the print box off the garment — regression caught by Denise within the hour
+  on 2026-11-30, hotfixed; `app/lib/mockupDisplay.ts`; ~55–105 KB
   instead of 0.85–1.25 MB; the `?v=` cache-buster is preserved; Shopify/SVG/data URLs untouched). The preview
   composite is 680×850, so nothing needs the full-res file. **Billing:** Supabase Pro includes 100 origin
   images/month of transforms, then $5 per 1,000 — ~270 mockups + overlays ≈ $1/month. (4) **Export without the

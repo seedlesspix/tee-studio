@@ -16,7 +16,13 @@ export function displayMockupUrl(url: string | null | undefined, width = MOCKUP_
   const path = m[2]
   if (!/\.(png|jpe?g|webp)$/i.test(path)) return url // never transform SVG/GIF/unknown
   const params = new URLSearchParams(m[3] ? m[3].slice(1) : '')
+  // BOTH dimensions + resize=contain. With only `width`, the endpoint's default resize=cover keeps the source
+  // HEIGHT and crops the sides (a 2000×2000 mockup came back 1400×2000), so the shirt rendered as a center strip
+  // stretched to the stage height and the print box no longer sat on the garment (regression caught by Denise
+  // within the hour, 2026-11-30). contain scales the whole image to fit — aspect preserved, nothing cropped.
   params.set('width', String(width))
+  params.set('height', String(width))
+  params.set('resize', 'contain')
   params.set('format', 'webp')
   return `${m[1]}/render/image/public/${path}?${params.toString()}`
 }
