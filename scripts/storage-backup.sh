@@ -108,8 +108,9 @@ for b in "${BUCKETS[@]}"; do
   rclone check "SUPA:$b" "B2:$B2_BUCKET/files/$b" --size-only --fast-list --combined "$WORK/check-$b.txt" >/dev/null 2>&1 || true
   DIFF="$(grep -cv '^=' "$WORK/check-$b.txt" 2>/dev/null || true)"
   echo "   $SRC_N files in Supabase; dry run: $WOULD would change (${DRY_ERR} errors); size check: $DIFF differ (new / gone / size-changed)"
-  grep 'Skipped .* as --dry-run' "$WORK/dry-$b.txt" | head -3 | sed 's/^/     dry: /'
-  grep -v '^=' "$WORK/check-$b.txt" 2>/dev/null | head -3 | sed 's/^/     diff: /'
+  # (grep exits 1 when it finds nothing; under set -e/pipefail that must not end the run — it did once, 2026-12-01)
+  { grep 'Skipped .* as --dry-run' "$WORK/dry-$b.txt" || true; } | head -3 | sed 's/^/     dry: /'
+  { grep -v '^=' "$WORK/check-$b.txt" 2>/dev/null || true; } | head -3 | sed 's/^/     diff: /'
   CHANGES=$(( WOULD > DIFF ? WOULD : DIFF ))
   if [ "$CHANGES" -gt 100 ] && [ $((CHANGES * 4)) -gt "$SRC_N" ] && [ "$ALLOW_MASS_CHANGE" != "1" ]; then
     echo "   REFUSING: more than a quarter of $b would change. A real bulk re-export? Run workflow with 'allow mass change' ticked."
