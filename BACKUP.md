@@ -53,6 +53,15 @@ When a key is replaced or expires:
   every file it saw, sends that list to the app, writes the manifest the app answers with beside the
   files, compares B2's file count and bytes with Supabase's for every bucket and fails if B2 is short,
   prunes what is older than 90 days, and pings healthchecks.io.
+- `.github/workflows/storage-inspect.yml` + `scripts/storage-inspect.sh` (2026-12-01): **"Storage backup —
+  inspect"**, a READ-ONLY job you run from the Actions tab when the B2 bucket looks bigger than it should.
+  It prints where the space is: by top-level folder (files/ deleted/ manifest/), files/ by Supabase bucket,
+  deleted/ by day, the bucket's lifecycle rules, ALL versions vs current versions (B2 bills for every
+  version of a file, so an in-place overwrite leaves the old version behind unless the bucket's lifecycle
+  rule is "Keep only the last version"), the largest objects under deleted/, and the latest manifest's
+  bytes by bucket and state. It never syncs, deletes or changes a setting. Paste its output to Claude
+  Code; it contains no secrets. Background: on 2026-12-01 the bucket showed 10.3 GB while Supabase held
+  about 0.77 GB of live files, which put it over B2's free 10 GB.
 - `app/api/backup/manifest`: answers a CSV of every file with what owns it, as the database knows it:
   bucket, path, size, date, state, kind, label, the owning row's id, status, customer. Labels read like
   "Art · T1801 Bucktown Chicago", "Unisex Cotton T · Red · front mockup", "Order #16987 · Unisex
