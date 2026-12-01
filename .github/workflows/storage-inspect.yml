@@ -1,0 +1,30 @@
+# READ-ONLY: where is the space in the B2 backup bucket? Prints sizes by prefix, by Supabase bucket, by
+# deleted/<date> day, all versions vs current, the lifecycle rules and the manifest's bytes by state. Never
+# syncs, deletes or changes settings. Run it from the Actions tab ("Run workflow") and paste the output to
+# Claude Code — it contains no secrets. Same secrets as the nightly backup. See BACKUP.md.
+name: Storage backup — inspect
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install rclone (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          V=v1.68.2
+          curl -fsSLO "https://downloads.rclone.org/$V/rclone-$V-linux-amd64.zip"
+          curl -fsSL "https://downloads.rclone.org/$V/SHA256SUMS" | grep " rclone-$V-linux-amd64.zip$" | sha256sum -c -
+          unzip -q "rclone-$V-linux-amd64.zip"
+          sudo install -m 755 "rclone-$V-linux-amd64/rclone" /usr/local/bin/rclone
+          rclone version
+      - name: Where is the space? (read-only)
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: ${{ vars.B2_BUCKET }}
+        run: bash scripts/storage-inspect.sh
