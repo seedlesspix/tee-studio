@@ -273,10 +273,19 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   the order-page header (the largest the 56 px header holds; a taller header was offered as options C/D) and at 40 px
   on the admin login — not the mobile header (no brand there today) and not the admin header (one line if wanted).
   In the designer and order headers the badge is a **link to the store home** (`STORE_HOME_URL` in `app/lib/brand.ts`,
-  same tab, Denise's original ask); the admin login's is not. **Known gap:** the sessionStorage auto-draft restores
-  only on a RELOAD (`shouldRestore` → `isReload`), so a customer who clicks the logo mid-design and comes Back finds
-  an empty designer unless bfcache kept the page — a "leave page?" prompt when there is unsaved work is the fix if it
-  bites (not built). (2) **Transparent mockups**: Denise re-exported the mockup library with transparent backgrounds
+  same tab, Denise's original ask); the admin login's is not. **Leave-page guard (built 2026-11-30, Denise's
+  call):** the sessionStorage auto-draft restores only on a RELOAD (`shouldRestore` → `isReload`), so a logo click
+  mid-design then Back would land on an empty designer — `DesignerCanvas` therefore raises the browser's own
+  "Leave site?" prompt on any FULL navigation (logo, address bar, tab close, Back to the Grab 'n Go page, Log out)
+  while there is unsaved content. Decision logic is pure in `app/lib/leaveGuard.ts` (tested): prompt = `isDirty`
+  (the existing markDirty flag) AND some zone has content AND the content fingerprint (zone objects + roster,
+  uploads dehydrated) differs from the baseline captured after every restore / Save Design / deep-link placement
+  (restores fire the same style effects as edits, so the flag alone wrongly prompted on a re-opened saved design
+  — caught by the headless behaviour test) AND no `allowNextLeave()` window is open — Next Step, Log in (after
+  the draft snapshot) and the Products-rail switch call it right before they navigate. The listener is attached
+  only while dirty so a clean designer stays bfcache-eligible (Safari). iOS Safari ignores beforeunload (no prompt
+  there; the phone header has no logo). Verified headless (Chromium): untouched → no prompt; typed text → prompt;
+  Next Step → no prompt; re-opened saved design, untouched → no prompt. (2) **Transparent mockups**: Denise re-exported the mockup library with transparent backgrounds
   (Templates → Mockups re-import, 2026-11-30). The designer stage shows the garment on its light-grey working
   surface — **KEPT GREY on purpose** (neutral for judging garment colors). The preview composite (`exportCanvasPNG`)
   is **TRANSPARENT** too (no background fill): Shopify's CDN keeps PNG alpha for product media at every size a theme

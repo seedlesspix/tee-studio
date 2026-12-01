@@ -19,6 +19,7 @@ import { buildColorImageMap, getColorImages } from '../lib/productImages'
 import { normalizeColorKey } from '../lib/mockupFilename'
 import { deriveProductZones, zoneLabel, customerZoneLabel, isSleeveZone } from '../lib/zones'
 import { AUTODRAFT_KEY, buildEnvelope, parseEnvelope, shouldRestore } from '../lib/autodraft'
+import { allowNextLeave, shouldPromptBeforeLeave } from '../lib/leaveGuard'
 import { placedInches, lowResTier, effectiveDpi } from '../lib/lowRes'
 import { maxScaleForRotation } from '../lib/rotationFit'
 import NamesNumbersPanel from './NamesNumbersPanel'
@@ -971,7 +972,11 @@ export default function DesignerCanvas({
             canvas.discardActiveObject()
             canvas.renderAll()
           } catch (e) { /* ignore restore errors */ }
-          finally { if (refit) { isRestoringRef.current = false; markDirty() } }
+          finally {
+            if (refit) { isRestoringRef.current = false; markDirty() }
+            // leave-page guard: a re-opened (or re-ported) design is reproducible from its URL — baseline it
+            baselinePendingRef.current = true; setBaselineTick(t => t + 1)
+          }
         })
     }, 300)
     return () => clearInterval(poll)
@@ -1842,6 +1847,8 @@ export default function DesignerCanvas({
       }
     } finally {
       isRestoringRef.current = false
+      // leave-page guard: what was just restored is the saved state, not unsaved work — baseline it
+      baselinePendingRef.current = true; setBaselineTick(t => t + 1)
     }
   }, [product, colorImageMap])
 
@@ -1940,6 +1947,36 @@ export default function DesignerCanvas({
       document.removeEventListener('visibilitychange', onVis)
     }
   }, [])
+
+  // Leave-page guard (Denise, 2026-11-30): the browser's own "Leave site?" prompt whenever a FULL navigation would
+  // lose unsaved work — the header logo (store home), the address bar, closing the tab, Back to the Grab 'n Go page,
+  // Log out. Attached ONLY while there are unsaved changes, so a clean designer stays eligible for the back-forward
+  // cache (Safari drops any page with a beforeunload listener from it). Flows that save first and then navigate —
+  // Next Step, Log in (draft snapshot), the Products-rail switch — call allowNextLeave() right before they go.
+  // In-app client-side navigations never unload, so they're unaffected. iOS Safari ignores beforeunload (no prompt
+  // there; the phone header has no logo anyway). The wording is the browser's and can't be customised.
+  // hasContentRef mirrors "some zone has content" (synced after zoneHasContent is defined) so a cleared canvas
+  // never prompts. "Unsaved" is judged by CONTENT: the zones' objects compared with a baseline captured after
+  // every restore / save (restores fire the same style effects as edits, which would otherwise mark a
+  // just-opened saved design dirty — caught by the behaviour test). The restore/save paths REQUEST the baseline
+  // (baselinePendingRef + a tick that forces a render); the every-render effect after snapshotDesignState
+  // captures it once the restore has settled.
+  const hasContentRef = useRef(false)
+  const contentBaselineRef = useRef<string | null>(null)
+  const baselinePendingRef = useRef(false)
+  const fingerprintRef = useRef<() => string>(() => '')
+  const [, setBaselineTick] = useState(0)
+  useEffect(() => {
+    if (!isDirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      const unchanged = contentBaselineRef.current != null && fingerprintRef.current() === contentBaselineRef.current
+      if (!shouldPromptBeforeLeave({ dirty: true, hasContent: hasContentRef.current, unchanged })) return
+      e.preventDefault()
+      e.returnValue = true // legacy browsers need returnValue set for the prompt
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [isDirty])
 
   useEffect(() => {
     const canvas = fabricCanvasRef.current
@@ -3901,6 +3938,7 @@ export default function DesignerCanvas({
     if (d.productTitle) params.set('title', d.productTitle)
     if (d.unitPrice != null) params.set('price', String(Math.round(d.unitPrice * 100)))
     params.set('restore', d.designId)
+    allowNextLeave() // the draft row holds the work — not a loss
     window.location.href = `/designer?${params.toString()}`
   }
 
@@ -3918,6 +3956,7 @@ export default function DesignerCanvas({
     params.set('refit', '1')
     // Carry the design's color so the target lands on it when offered (else its first color).
     if (d.color) params.set('color', d.color)
+    allowNextLeave() // the saved design re-opens on the target product — not a loss
     window.location.href = `/designer?${params.toString()}`
   }
 
@@ -5067,6 +5106,7 @@ export default function DesignerCanvas({
   // Count every DESIGNED zone (front/back + sleeves/hat), so sides_designed reflects a 4-zone print, not
   // just front/back. Was (front?1:0)+(back?1:0).
   const sidesCount = zones.filter(z => zoneHasContent(z)).length
+  useEffect(() => { hasContentRef.current = sidesCount > 0 }) // leave-page guard: is there anything to lose?
 
   // Blank-shirt empty state: on-garment CTAs when the CURRENT side has nothing on
   // it; the "Let's build it" greeting whenever that blank side is the FRONT. It used
@@ -5183,6 +5223,21 @@ export default function DesignerCanvas({
     }
   }
 
+  // Leave-page guard: the content fingerprint — only the content-bearing fields (zone objects with uploads
+  // dehydrated to URLs, the N&N roster), never the side being viewed, quantities or the product. Computed only on
+  // beforeunload and when a baseline was requested, never per render.
+  const contentFingerprint = () => {
+    const s = snapshotDesignState()
+    return s ? JSON.stringify({ front: s.front, back: s.back, zones: s.zones ?? null, roster: s.roster ?? null }) : ''
+  }
+  useEffect(() => {
+    fingerprintRef.current = contentFingerprint
+    if (baselinePendingRef.current && !isRestoringRef.current) {
+      baselinePendingRef.current = false
+      contentBaselineRef.current = contentFingerprint()
+    }
+  })
+
   // Keep the debounced auto-draft writer pointed at the LATEST state (runs every render, so the timer
   // scheduleAutodraft sets always serializes current values).
   useEffect(() => {
@@ -5227,6 +5282,7 @@ export default function DesignerCanvas({
       params.delete('design_id')
       params.delete('refit')
       params.set('restore', draftId)
+      allowNextLeave() // the login redirect that follows is work-preserving (snapshot above); a failed snapshot returns null and keeps the guard armed
       return `${window.location.pathname}?${params.toString()}`
     } catch (err) {
       console.error('[designer] draft snapshot failed:', err)
@@ -5263,6 +5319,7 @@ export default function DesignerCanvas({
       params.set('refit', '1')
       if (selectedColor) params.set('color', selectedColor)
     }
+    allowNextLeave() // product switch: the draft snapshot (or an untouched canvas) travels with us
     window.location.href = `/designer?${params.toString()}`
   }
 
@@ -5328,6 +5385,7 @@ export default function DesignerCanvas({
       if (!designId) return null
       currentDesignIdRef.current = designId
       setIsDirty(false)
+      baselinePendingRef.current = true; setBaselineTick(t => t + 1) // leave-page guard: saved = the new baseline
 
       // Point the URL at the saved design so a refresh (or the browser Back
       // button) lands back on it rather than an empty canvas.
@@ -5474,10 +5532,10 @@ export default function DesignerCanvas({
     let tries = 0
     const place = () => {
       if (!document.querySelector('[data-print-area]') && tries++ < 30) { requestAnimationFrame(place); return }
-      handleClipartSelect(placeDecal.fileUrl, placeDecal.fileType, {
+      void Promise.resolve(handleClipartSelect(placeDecal.fileUrl, placeDecal.fileType, {
         decal: { number: placeDecal.number, name: placeDecal.name },
         supportedMethods: placeDecal.supportedMethods,
-      })
+      })).then(() => { baselinePendingRef.current = true; setBaselineTick(t => t + 1) }) // leave-page guard: link-placed art is reproducible from the link
       stripDeepLinkUrl()
     }
     requestAnimationFrame(place)
@@ -5632,6 +5690,7 @@ export default function DesignerCanvas({
       const orderParams = new URLSearchParams({ design_id: result.orderId })
       if (replaceCart) orderParams.set('replace_cart', replaceCart)
       if (replaceLine) orderParams.set('replace_line', replaceLine) // the exact old cart line to remove
+      allowNextLeave() // the order row is written — leaving for the order page loses nothing
       window.location.href = `/order?${orderParams.toString()}`
     } else {
       notify(t('designer.save_error', 'Error saving design. Please try again.'))
