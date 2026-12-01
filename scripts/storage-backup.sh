@@ -16,8 +16,16 @@
 #   deleted/<YYYY-MM-DD>/<bucket>/<path>   what Supabase no longer had on that day, kept KEEP_DAYS days
 #   manifest/manifest.csv                  the newest path-to-design list (ok / orphan / missing per file)
 #   manifest/history/manifest-<date>.csv   one per run, kept KEEP_DAYS days
-# See BACKUP.md for the setup, the restores and the monitoring. NOT covered: Cloudinary (customer upload
-# originals — Part 2, must exist before real orders), the database (Supabase Pro backs it up daily).
+# See BACKUP.md for the setup, the restores and the monitoring. NOT covered: the database (Supabase Pro backs it
+# up daily). Cloudinary IS covered since 2026-12-01 (Part 2: scripts/cloudinary-backup.sh, called from step 1.5).
+#
+# LESSON 2026-12-01: the sync used use_server_modtime WITHOUT --update, which rclone documents as "all files
+# modified at any time other than the last upload time are uploaded again" — so every night re-copied the whole
+# library and moved the previous copy into deleted/<date>/ (15 × ~600 MB), the free 10 GB cap was hit on Nov 14,
+# B2 refused writes and the backup failed for 16 nights. Now: --update (the documented pairing), deleted/ kept
+# KEEP_DAYS=30, a TRIPWIRE that refuses a run that would change more than a quarter of a bucket (override with the
+# "allow mass change" Run-workflow input for a real bulk re-export), a one-off purge input for deleted/ folders,
+# and a space summary every night so growth is visible in the log.
 set -euo pipefail
 
 # Nothing configured yet (the repo was pushed before the one-time setup in BACKUP.md): say so and stop
@@ -38,7 +46,9 @@ SUPABASE_S3_ENDPOINT="${SUPABASE_S3_ENDPOINT:-https://yatiairlyensmcwbpldx.stora
 SUPABASE_S3_REGION="${SUPABASE_S3_REGION:-us-west-2}"
 MANIFEST_URL="${MANIFEST_URL:-https://create.tshirtdeli.com/api/backup/manifest}"
 HEALTHCHECKS_PING_URL="${HEALTHCHECKS_PING_URL:-}"
-KEEP_DAYS="${KEEP_DAYS:-90}"
+KEEP_DAYS="${KEEP_DAYS:-30}"
+PURGE_DELETED_BEFORE="${PURGE_DELETED_BEFORE:-}"   # Run-workflow input, one-off: purge deleted/<date> dated before this day
+ALLOW_MASS_CHANGE="${ALLOW_MASS_CHANGE:-0}"        # Run-workflow input: let a run change more than a quarter of a bucket
 TODAY="$(date -u +%F)"
 WORK="$(mktemp -d)"
 
@@ -63,19 +73,44 @@ mapfile -t BUCKETS < <(rclone lsjson "SUPA:" | jq -r '.[] | select(.IsDir) | .Na
 if [ "${#BUCKETS[@]}" -eq 0 ]; then echo "Supabase returned no buckets — refusing to continue"; false; fi
 echo "buckets: ${BUCKETS[*]}"
 
+mbline() { jq -r '"\(.count) files, \(.bytes / 1048576 | round) MB"'; }
+if [ -n "$PURGE_DELETED_BEFORE" ]; then
+  echo "== 0.5 one-off purge (Run-workflow input): deleted/<date> folders dated before $PURGE_DELETED_BEFORE"
+  [[ "$PURGE_DELETED_BEFORE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "purge_deleted_before must be YYYY-MM-DD"; false; }
+  for d in $(rclone lsf "B2:$B2_BUCKET/deleted" --dirs-only 2>/dev/null | tr -d / | sort); do
+    if [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ "$d" < "$PURGE_DELETED_BEFORE" ]]; then
+      echo "   purging deleted/$d ($(rclone size --json "B2:$B2_BUCKET/deleted/$d" --fast-list | mbline))"
+      rclone purge "B2:$B2_BUCKET/deleted/$d"
+    fi
+  done
+fi
+
 echo "== 1. files: every bucket -> B2 $B2_BUCKET/files/<bucket> (deletions to deleted/$TODAY/<bucket>)"
 for b in "${BUCKETS[@]}"; do
   echo "-- $b"
-  rclone sync "SUPA:$b" "B2:$B2_BUCKET/files/$b" --backup-dir "B2:$B2_BUCKET/deleted/$TODAY/$b" \
+  # Tripwire: a dry run first. More than a quarter of the bucket changing (and more than 100 files) is either a
+  # real bulk re-export (tick "allow mass change") or the 2026-12-01 bug shape — never let it refill the bucket.
+  SRC_N="$(rclone size --json "SUPA:$b" --fast-list | jq -r .count)"
+  WOULD="$(rclone sync "SUPA:$b" "B2:$B2_BUCKET/files/$b" --backup-dir "B2:$B2_BUCKET/deleted/$TODAY/$b" --update --fast-list --dry-run 2>&1 \
+    | grep -cE 'Skipped (copy|move|delete|remove) as --dry-run' || true)"
+  echo "   $SRC_N files in Supabase; $WOULD would change in B2"
+  if [ "$WOULD" -gt 100 ] && [ $((WOULD * 4)) -gt "$SRC_N" ] && [ "$ALLOW_MASS_CHANGE" != "1" ]; then
+    echo "   REFUSING: more than a quarter of $b would change. A real bulk re-export? Run workflow with 'allow mass change' ticked."
+    false
+  fi
+  rclone sync "SUPA:$b" "B2:$B2_BUCKET/files/$b" --backup-dir "B2:$B2_BUCKET/deleted/$TODAY/$b" --update \
     --fast-list --transfers 8 --checkers 16 --stats 30s --stats-one-line -v
 done
+
+echo "== 1.5 Cloudinary (Part 2): every asset -> B2 $B2_BUCKET/cloudinary/ (never deleted there)"
+bash scripts/cloudinary-backup.sh "$WORK/cloudinary.json"
 
 echo "== 2. the path-to-design manifest (the app reconciles its references against this listing)"
 : > "$WORK/parts.json"
 for b in "${BUCKETS[@]}"; do
   rclone lsjson -R --files-only --no-mimetype "SUPA:$b" | jq -c --arg b "$b" '[.[] | {bucket: $b, path: .Path, bytes: .Size, modified: .ModTime}]' >> "$WORK/parts.json"
 done
-jq -s '{files: add}' "$WORK/parts.json" > "$WORK/listing.json"
+jq -s --slurpfile c "$WORK/cloudinary.json" '{files: add, cloudinary: $c[0]}' "$WORK/parts.json" > "$WORK/listing.json"
 LISTED="$(jq '.files | length' "$WORK/listing.json")"
 echo "listed $LISTED files across ${#BUCKETS[@]} buckets"
 curl -fsS -m 120 --retry 2 -X POST -H "Authorization: Bearer $BACKUP_MANIFEST_SECRET" -H "Content-Type: application/json" \
@@ -99,6 +134,11 @@ for b in "${BUCKETS[@]}"; do
 done
 if [ "$SHORT" -ne 0 ]; then echo "the backup is not complete"; false; fi
 
+echo "== 3.5 space in B2 (so growth shows in every log; B2 bills ALL versions)"
+for p in files cloudinary deleted manifest; do echo "   $p/: $(rclone size --json "B2:$B2_BUCKET/$p" --fast-list 2>/dev/null | mbline || echo 'n/a')"; done
+SPACE="$(rclone size --json "B2:$B2_BUCKET" --fast-list --b2-versions | mbline)"
+echo "   whole bucket, all versions: $SPACE"
+
 echo "== 4. prune deleted/<date> and manifest history older than $KEEP_DAYS days"
 CUT="$(python3 -c "import datetime; print((datetime.date.today() - datetime.timedelta(days=$KEEP_DAYS)).isoformat())")"
 for d in $(rclone lsf "B2:$B2_BUCKET/deleted" --dirs-only 2>/dev/null | tr -d / || true); do
@@ -108,5 +148,5 @@ for f in $(rclone lsf "B2:$B2_BUCKET/manifest/history" --files-only 2>/dev/null 
   if [[ "$f" =~ ^manifest-([0-9]{4}-[0-9]{2}-[0-9]{2})\.csv$ ]] && [[ "${BASH_REMATCH[1]}" < "$CUT" ]]; then echo "removing manifest/history/$f"; rclone deletefile "B2:$B2_BUCKET/manifest/history/$f"; fi
 done
 
-echo "BACKUP OK: $TOTAL_DST files in B2 (Supabase $TOTAL_SRC) across ${#BUCKETS[@]} buckets, manifest written, history kept $KEEP_DAYS days"
-ping "" --data-raw "BACKUP OK: $TOTAL_DST files in B2 (Supabase $TOTAL_SRC), ${#BUCKETS[@]} buckets · $SUMMARY"
+echo "BACKUP OK: $TOTAL_DST files in B2 (Supabase $TOTAL_SRC) across ${#BUCKETS[@]} buckets, manifest written, history kept $KEEP_DAYS days · bucket $SPACE"
+ping "" --data-raw "BACKUP OK: $TOTAL_DST files in B2 (Supabase $TOTAL_SRC), ${#BUCKETS[@]} buckets · bucket $SPACE · $SUMMARY"

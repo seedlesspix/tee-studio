@@ -7,10 +7,12 @@ backups do not include these files. Built 2026-10-29, modelled on quote-builder'
 
 ## What it does not cover
 
-- **Cloudinary.** Customer upload originals live on Cloudinary, not Supabase. Today that is test data
-  only; it becomes precious the day real orders start, and reprints are kept forever. **Part 2 of this
-  backup must be in place before we take real orders.** Every nightly log prints how many Cloudinary
-  files the database points at (`cloudinary_refs_not_in_this_backup=…`) so the gap stays visible.
+- ~~**Cloudinary.**~~ **Covered since 2026-12-01 (Part 2).** Every asset in the Cloudinary account (customer
+  upload originals, their AI/PSD/HEIC files, remove-background cutouts) is copied into the same bucket under
+  `cloudinary/` and is never deleted there, so a deletion in Cloudinary cannot reach the backup. The nightly
+  log's `cloudinary_refs=… cloudinary_ok=… cloudinary_missing=…` says whether every upload the database points
+  at is in the backup; **`cloudinary_missing` above 0 is the thing to act on.** Needs the two Cloudinary
+  secrets (setup step 7); without them the step says "not configured" and the old gap line is printed.
 - **The database.** Supabase (Pro plan) backs it up daily: dashboard → Database → Backups.
 - Vercel environment variables, GitHub secrets, anything in Shopify. Keep copies in a password manager.
 
@@ -43,13 +45,20 @@ When a key is replaced or expires:
 - `.github/workflows/storage-backup.yml`: every night at 08:30 UTC (3:30 AM Chicago in summer,
   2:30 AM in winter; GitHub schedules in UTC) and whenever someone presses **Run workflow** on the
   Actions tab. It installs a pinned rclone and runs the script below. A couple of minutes at today's
-  size (about 680 MB, 1,850 files). Until the secrets exist it stops cleanly with "not configured yet".
+  size (about 700 MB, 1,900 files). Until the secrets exist it stops cleanly with "not configured yet".
+  **Run workflow** also offers two inputs for rare occasions, both empty/off normally: **purge deleted
+  before** (a day, `YYYY-MM-DD`: a one-off deletion of the `deleted/<date>` folders dated before it) and
+  **allow mass change** (tick it when a run is expected to change more than a quarter of a bucket, e.g.
+  after you re-export a whole mockup library — otherwise the script refuses, see below).
 - `scripts/storage-backup.sh`: asks Supabase which buckets exist (a new bucket is covered automatically;
   an empty answer fails the run), then `rclone sync` from Supabase Storage's S3-compatible endpoint to
-  B2, bucket by bucket. Only new or changed files are copied: a file is compared by its path, size and
-  modification time. (Unlike quote-builder, this app overwrites files in place when a mockup, font or
-  clipart file is replaced or an order is re-saved, so size alone is not enough.) A file Supabase no
-  longer has is moved, not deleted: into `deleted/<date>/` in B2, where it stays 90 days. Then it lists
+  B2, bucket by bucket. Only new or changed files are copied: a file is copied when it is newer in
+  Supabase than the copy in B2 (rclone's `--update` with the server's modification time — the pairing
+  rclone documents; see "2026-12-01" below for what happened without it). Before each bucket a dry run
+  counts what would change; **more than a quarter of the bucket (and more than 100 files) stops the run**
+  unless "allow mass change" was ticked. A file Supabase no longer has is moved, not deleted: into
+  `deleted/<date>/` in B2, where it stays 30 days. Then every Cloudinary asset is copied into
+  `cloudinary/` (only what is missing or changed; never deleted there). Then it lists
   every file it saw, sends that list to the app, writes the manifest the app answers with beside the
   files, compares B2's file count and bytes with Supabase's for every bucket and fails if B2 is short,
   prunes what is older than 90 days, and pings healthchecks.io.
@@ -75,7 +84,8 @@ The layout in the B2 bucket:
 
 ```
 files/<bucket>/<path>                  every bucket as it is, same paths as Supabase
-deleted/2026-11-03/<bucket>/<path>     what Supabase no longer had on that day, kept 90 days
+cloudinary/<type>/<public_id>.<ext>    every Cloudinary asset (type = image / raw / video), never deleted
+deleted/2026-11-03/<bucket>/<path>     what Supabase no longer had on that day, kept 30 days
 manifest/manifest.csv                  the newest path-to-design list
 manifest/history/manifest-<date>.csv   one per run, kept 90 days
 ```
@@ -143,6 +153,8 @@ On the **Secrets** tab, **New repository secret**, one for each:
 | `B2_APPLICATION_KEY` | the B2 application key itself |
 | `BACKUP_MANIFEST_SECRET` | the random string from step 4 |
 | `HEALTHCHECKS_PING_URL` | the check's ping URL from step 3 |
+| `CLOUDINARY_API_KEY` | step 7 — the Cloudinary access key (Part 2) |
+| `CLOUDINARY_API_SECRET` | step 7 — its secret |
 
 On the **Variables** tab, **New repository variable**:
 
@@ -213,3 +225,32 @@ there the same way.
 - The run itself fails when B2 holds fewer files or bytes than Supabase for any bucket, or when
   Supabase answers with no buckets.
 - Once a month, restore one file as a drill, by either route above.
+
+### 7. The Cloudinary key (Part 2, 2026-12-01)
+
+Cloudinary console → **Settings** → **Access Keys** → **Generate new access key**. Copy the **API Key** and
+**API Secret** into the GitHub secrets `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (section 5). The
+cloud name is public (it is in every upload URL) and is built into the script. The first run copies the
+whole library once (Cloudinary counts that as bandwidth); after that only new uploads move. Added by Denise
+on 2026-12-01.
+
+## 2026-12-01: when the bucket filled up
+
+What happened: the sync compared files by the server's modification time **without rclone's `--update`
+flag**, which rclone documents as "all files modified at any time other than the last upload time are
+uploaded again". So every night the job re-copied the whole library and parked the previous copy under
+`deleted/<date>/` — fifteen nights, 600 MB each — until the free 10 GB cap was hit on Nov 14. B2 then refused
+writes and **the backup failed every night from Nov 15 to Dec 1**. Live files were only 704 MB the whole time.
+
+What changed: `--update`; `deleted/` kept 30 days instead of 90; a tripwire that refuses a run which would
+change more than a quarter of a bucket (so a bug of this shape can never refill the bucket — a real bulk
+re-export needs "allow mass change" ticked); the space by folder printed in every log and in the
+healthchecks ping; the read-only **Storage backup — inspect** workflow for the next time something looks
+big; and the one-off **purge deleted before** input, used once on 2026-12-01 to remove the fourteen
+duplicate day folders (the Nov 14 one was kept a month as the one historical snapshot). Separately, with
+Denise's approval, 792 export files of abandoned test orders (353 MB, April–November) were deleted from
+Supabase's `design-exports` bucket — files no order row pointed at; completed orders are never deleted, so
+none of them could have been order artwork.
+
+If the bucket ever looks too big again: run **Storage backup — inspect** first and read where the space is.
+Never delete under `files/` or `cloudinary/` by hand.

@@ -3,7 +3,8 @@ import { timingSafeEqual } from 'node:crypto'
 import { serviceClient } from '../../../lib/customer-library'
 import {
   collectReferences, reconcile, summarize, summaryLine, toCsv, parseListing, countCloudinaryRefs,
-  type ReferenceSources, type OrderRow,
+  collectCloudinaryRefs, reconcileCloudinary, parseCloudinaryListing,
+  type ReferenceSources, type OrderRow, type CloudinaryListed,
 } from '../../../lib/backupManifest'
 
 export const runtime = 'nodejs'
@@ -19,6 +20,9 @@ export const maxDuration = 60
 //   GET                       → CSV of the references alone (state=ref), for a quick look.
 //   POST { files: [...] }     → CSV reconciled against rclone's listing of the buckets (the script's
 //                               call): each file is ok / orphan, each dangling reference is missing.
+//   POST { files, cloudinary } → the same, plus rows for what B2 holds under cloudinary/ (Part 2,
+//                               2026-12-01) reconciled against the Cloudinary public ids the database
+//                               holds; `cloudinary: null` (step not configured) keeps the old gap line.
 // Both answer with an X-Backup-Summary header (one line the backup log and healthchecks ping carry).
 //
 // Auth: Authorization: Bearer BACKUP_MANIFEST_SECRET — the same shape as the cron routes; fails closed
@@ -53,7 +57,7 @@ async function loadSources(): Promise<ReferenceSources> {
     orders.push(...page)
     if (page.length < PAGE) break
   }
-  const [art, fonts, mockups, colors, templates, savedDesigns, petPhotos] = await Promise.all([
+  const [art, fonts, mockups, colors, templates, savedDesigns, petPhotos, uploads] = await Promise.all([
     supabase.from('clipart_items').select('id, name, decal_number, file_url, is_active').then(r => must(r, 'clipart_items')),
     supabase.from('designer_fonts').select('id, label, file_url, is_active').then(r => must(r, 'designer_fonts')),
     supabase.from('product_template_mockups').select('id, template_id, color_name, zone, image_url, overlay_url').then(r => must(r, 'product_template_mockups')),
@@ -62,16 +66,22 @@ async function loadSources(): Promise<ReferenceSources> {
     supabase.from('saved_designs').select('design_order_id, name').then(r => must(r, 'saved_designs')),
     // The Shopify project's table (Pet Portrait Hats), read only — its bucket is backed up with the rest.
     supabase.from('pet_photo_uploads').select('id, storage_path, public_url, shopify_order_name, product_handle, original_name').then(r => must(r, 'pet_photo_uploads')),
+    // Cloudinary public ids (Part 2): the customer's upload library rows.
+    supabase.from('customer_uploads').select('id, cloudinary_public_id, cloudinary_url, original_url, file_name').then(r => must(r, 'customer_uploads')),
   ])
-  return { art, fonts, mockups, colors, templates, orders, savedDesigns, petPhotos } as ReferenceSources
+  return { art, fonts, mockups, colors, templates, orders, savedDesigns, petPhotos, uploads } as ReferenceSources
 }
 
-async function respond(listing: ReturnType<typeof parseListing>) {
+async function respond(listing: ReturnType<typeof parseListing>, cloudinary: CloudinaryListed[] | null = null) {
   const sources = await loadSources()
   const refs = collectReferences(sources)
   const rows = reconcile(refs, listing)
-  const summary = summaryLine(summarize(rows), countCloudinaryRefs(sources.orders))
-  return new NextResponse(toCsv(rows), {
+  const cloudRefs = collectCloudinaryRefs(sources.orders, sources.uploads ?? [])
+  const cloudRows = cloudinary ? reconcileCloudinary(cloudRefs, cloudinary) : []
+  const summary = cloudinary
+    ? summaryLine(summarize(rows), cloudRefs.length, summarize(cloudRows))
+    : summaryLine(summarize(rows), countCloudinaryRefs(sources.orders))
+  return new NextResponse(toCsv([...rows, ...cloudRows]), {
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
@@ -98,7 +108,7 @@ export async function POST(request: NextRequest) {
   const listing = parseListing(body)
   if (!listing) return NextResponse.json({ error: 'Body must be { files: [{ bucket, path, bytes, modified }] }' }, { status: 400 })
   try {
-    return await respond(listing)
+    return await respond(listing, parseCloudinaryListing(body))
   } catch (err) {
     console.error('[backup-manifest] failed:', err)
     return NextResponse.json({ error: 'Manifest failed' }, { status: 500 })

@@ -1575,6 +1575,9 @@ Mechanics — reuse Phase 3's proven machinery wholesale:
 
 ### Cloudinary backup — Part 2 of the storage backup (DECIDED 2026-10-29, must exist BEFORE real orders)
 
+> **✅ BUILT 2026-12-01** — route (b) below, as a step of the nightly job: see Deployment Notes → Storage
+> backup and `BACKUP.md` → setup step 7. The paragraph below is the original scoping, kept for context.
+
 Part 1 (above, Deployment Notes) backs up Supabase Storage only. **Customer upload originals live on
 Cloudinary** (`customer_uploads.cloudinary_url` / `original_url`, the `_uploadSrc` copies inside saved
 designs, `design_orders.uploaded_files`), and the "reprints are indefinite" rule makes that the most
@@ -1622,11 +1625,21 @@ discovery conversation. Full context in the `project_embroidery` memory.
   `app/lib/backupManifest.ts`, tested) reconciles the public tables' storage URLs against rclone's listing
   → `manifest/manifest.csv` in B2 with each file `ok` / `orphan` / `missing`. Modelled on quote-builder's
   backup (`~/Desktop/quote-builder/BACKUP.md`); ours differs in those three places. **Covers** all 7 buckets
-  incl. `pet-photos` (the Shopify project's, read only — the collision guard is honored). **Does NOT cover
-  Cloudinary** (customer upload originals; see Named Future Features → "Cloudinary backup — Part 2") or the
-  database (Supabase Pro keeps daily DB backups). Operator doc, setup steps, restores, monitoring: **`BACKUP.md`**.
-  Known data fact (2026-10-29): 776 of 778 per-order files in `design-exports` and 27 clipart files are
-  orphans — the cleanup crons delete rows, never files; the manifest flags them, cleanup is a separate decision.
+  incl. `pet-photos` (the Shopify project's, read only — the collision guard is honored). **Cloudinary covered
+  since 2026-12-01 (Part 2):** `scripts/cloudinary-backup.sh` (called from the nightly script) lists the account
+  through the Admin API (`CLOUDINARY_API_KEY/SECRET` GitHub secrets) and streams every asset into the same bucket
+  under `cloudinary/<type>/<public_id>.<ext>`, missing-or-changed only, NEVER deleted there (order artwork is kept
+  forever; a Cloudinary deletion must not propagate); the manifest gains `cloudinary` rows (ok / orphan /
+  missing) from `collectCloudinaryRefs` (customer_uploads public ids + uploaded_files URLs) and the summary line
+  `cloudinary_refs/ok/orphan/missing`. **Does NOT cover** the database (Supabase Pro keeps daily DB backups).
+  Operator doc, setup steps, restores, monitoring: **`BACKUP.md`**.
+  **2026-12-01 incident (BACKUP.md → "when the bucket filled up"):** `use_server_modtime` without `--update`
+  re-copied the whole library nightly (rclone documents exactly this), 15 × 600 MB landed in `deleted/`, the free
+  10 GB cap was hit Nov 14 and the backup FAILED every night until Dec 1. Fixed: `--update`, KEEP_DAYS 30, a
+  dry-run tripwire (>25% of a bucket changing refuses the run unless the "allow mass change" input is ticked),
+  nightly space summary, a one-off `purge deleted before` input, and the read-only `storage-inspect.yml`. Data:
+  792 orphan export files (353 MB, abandoned test orders Apr–Nov; no row pointed at them) were deleted from
+  `design-exports` with Denise's approval; the 21 `saved/` thumbnails and other buckets' orphans were left alone.
 - Hosted on Vercel (inferred)
 - Environment variables must be set in Vercel dashboard for production (see the
   Environment Variables section above — mind the "Sensitive in Vercel" column)

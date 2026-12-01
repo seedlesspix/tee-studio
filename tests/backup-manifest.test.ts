@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   parseStorageUrl, extractStorageRefs, collectReferences, reconcile, summarize, summaryLine, toCsv, csvField,
   parseListing, countCloudinaryRefs, type ReferenceSources,
+  cloudinaryPublicIdFromUrl, cloudinaryPublicIdFromPath, collectCloudinaryRefs, reconcileCloudinary, parseCloudinaryListing,
 } from '../app/lib/backupManifest'
 
 const BASE = 'https://yatiairlyensmcwbpldx.supabase.co/storage/v1/object/public'
@@ -122,5 +123,47 @@ describe('CSV', () => {
     expect(parseListing({ files: [{ bucket: '', path: 'a.svg' }] })).toBeNull()
     expect(parseListing({ files: 'nope' })).toBeNull()
     expect(parseListing(null)).toBeNull()
+  })
+})
+
+describe('Cloudinary (Part 2, 2026-12-01) — public ids and reconciliation', () => {
+  it('reads the public_id out of delivery URLs: version and transformations skipped, folders kept, raw keeps its extension', () => {
+    expect(cloudinaryPublicIdFromUrl('https://res.cloudinary.com/dlo09tve1/image/upload/v1733000000/abc123xyz.png')).toBe('abc123xyz')
+    expect(cloudinaryPublicIdFromUrl('https://res.cloudinary.com/dlo09tve1/image/upload/f_png/v1733000000/abc123xyz.jpg')).toBe('abc123xyz')
+    expect(cloudinaryPublicIdFromUrl('https://res.cloudinary.com/dlo09tve1/image/upload/f_jpg,q_auto:best,c_limit,w_4000,h_4000/abc123xyz.jpg')).toBe('abc123xyz')
+    expect(cloudinaryPublicIdFromUrl('https://res.cloudinary.com/dlo09tve1/image/upload/uploads/abc.png?x=1')).toBe('uploads/abc')
+    expect(cloudinaryPublicIdFromUrl('https://res.cloudinary.com/dlo09tve1/raw/upload/v1/doc.pdf')).toBe('doc.pdf')
+    expect(cloudinaryPublicIdFromUrl('https://example.com/x.png')).toBeNull()
+    expect(cloudinaryPublicIdFromUrl(null)).toBeNull()
+  })
+  it('maps a B2 path back to the public_id', () => {
+    expect(cloudinaryPublicIdFromPath('cloudinary/image/abc123xyz.png')).toBe('abc123xyz')
+    expect(cloudinaryPublicIdFromPath('cloudinary/raw/doc.pdf')).toBe('doc.pdf')
+    expect(cloudinaryPublicIdFromPath('files/clipart/x.svg')).toBeNull()
+  })
+  it('reconciles: present+referenced ok, present+unreferenced orphan, referenced+absent missing; an original stored with its extension satisfies the bare id', () => {
+    const order = { id: 'o1', shopify_order_number: 1001, status: 'completed', product_title: 'Tee', customer_name: 'Pat', canvas_png_front: null, canvas_png_back: null, canvas_svg_front: null, canvas_svg_back: null, zones: null,
+      uploaded_files: [{ url: 'https://res.cloudinary.com/c/image/upload/v1/ord1.png' }, { url: 'https://res.cloudinary.com/c/image/upload/v1/gone.png' }] }
+    const refs = collectCloudinaryRefs([order], [{ id: 'u1', cloudinary_public_id: 'up1', cloudinary_url: null, original_url: 'https://res.cloudinary.com/c/raw/upload/v1/up1.ai', file_name: 'logo.ai' }])
+    expect(refs.map(r => r.publicId).sort()).toEqual(['gone', 'ord1', 'up1', 'up1.ai'])
+    const rows = reconcileCloudinary(refs, [
+      { path: 'cloudinary/image/ord1.png', bytes: 10, modified: 't' },
+      { path: 'cloudinary/image/stray.png', bytes: 5, modified: 't' },
+      { path: 'cloudinary/raw/up1.ai', bytes: 7, modified: 't' },
+    ])
+    expect(rows.map(r => `${r.state}:${r.path}`)).toEqual(['missing:cloudinary/?/gone', 'ok:cloudinary/image/ord1.png', 'orphan:cloudinary/image/stray.png', 'ok:cloudinary/raw/up1.ai'])
+    expect(rows.find(r => r.path.endsWith('ord1.png'))).toMatchObject({ customer: 'Pat', status: 'completed', kind: 'cloudinary' })
+    expect(rows.find(r => r.path.endsWith('up1.ai'))).toMatchObject({ label: 'Upload · logo.ai', ref: 'u1' })
+  })
+  it('summary line: Cloudinary counts when a listing came, the old gap line when the step is not configured', () => {
+    const s = { rows: 0, ok: 0, orphan: 0, missing: 0, ref: 0, buckets: {} }
+    expect(summaryLine(s, 3)).toContain('cloudinary_refs_not_in_this_backup=3')
+    expect(summaryLine(s, 3, { rows: 3, ok: 2, orphan: 0, missing: 1, ref: 0, buckets: {} })).toContain('cloudinary_refs=3 cloudinary_ok=2 cloudinary_orphan=0 cloudinary_missing=1')
+  })
+  it('parseCloudinaryListing: null when absent or null (not configured), rows otherwise, junk rejected', () => {
+    expect(parseCloudinaryListing({ files: [] })).toBeNull()
+    expect(parseCloudinaryListing({ files: [], cloudinary: null })).toBeNull()
+    expect(parseCloudinaryListing({ files: [], cloudinary: [{ path: 'cloudinary/image/a.png', bytes: 3, modified: 'm' }] })).toEqual([{ path: 'cloudinary/image/a.png', bytes: 3, modified: 'm' }])
+    expect(parseCloudinaryListing({ files: [], cloudinary: [{ bytes: 3 }] })).toBeNull()
   })
 })

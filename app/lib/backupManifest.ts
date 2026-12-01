@@ -26,6 +26,7 @@ export type StorageRef = { bucket: string; path: string }
 export type ManifestKind =
   | 'art' | 'font' | 'mockup' | 'overlay' | 'swatch'
   | 'order_export' | 'order_upload' | 'saved_design_thumbnail' | 'pet_photo'
+  | 'cloudinary'
 
 export type ManifestRef = StorageRef & {
   kind: ManifestKind
@@ -96,6 +97,7 @@ export type PetPhotoRow = { id: string; storage_path: string | null; public_url:
 export type ReferenceSources = {
   art: ArtRow[]; fonts: FontRow[]; mockups: MockupRow[]; colors: ColorRow[]; templates: TemplateRow[]
   orders: OrderRow[]; savedDesigns: SavedDesignRow[]; petPhotos: PetPhotoRow[]
+  uploads?: UploadRow[] // customer_uploads (Cloudinary public ids) — Part 2, 2026-12-01
 }
 
 const PET_PHOTOS_BUCKET = 'pet-photos'
@@ -168,6 +170,96 @@ export function countCloudinaryRefs(orders: Pick<OrderRow, 'uploaded_files'>[]):
   return n
 }
 
+// ── Cloudinary — Part 2 (2026-12-01) ──────────────────────────────────────────────────────────────────
+// scripts/cloudinary-backup.sh copies every Cloudinary asset into B2 under cloudinary/<resource_type>/<public_id>
+// [.<format>] (raw assets keep their public_id as-is: it already carries the extension) and sends that listing
+// beside the files. Ownership = every Cloudinary public_id the database holds: customer_uploads
+// (cloudinary_public_id, cloudinary_url, original_url) and design_orders.uploaded_files. Reconciled like the
+// storage files: ok / orphan / missing rows with bucket 'cloudinary'. `missing` is the integrity signal: an
+// upload a row points at that is in neither Cloudinary nor B2.
+export type UploadRow = { id: string; cloudinary_public_id: string | null; cloudinary_url: string | null; original_url: string | null; file_name: string | null }
+export type CloudinaryListed = { path: string; bytes: number; modified: string }
+export type CloudinaryRef = { publicId: string; label: string; ref: string; status: string; customer: string }
+
+const stripExt = (s: string) => s.replace(/\.[A-Za-z0-9]{1,5}$/, '')
+
+// A Cloudinary delivery URL → its public_id: `res.cloudinary.com/<cloud>/<rt>/upload/[transformations/][v123/]<public_id>[.<ext>]`.
+// Transformations (f_png, f_jpg,q_auto:best,…) and the version are skipped; raw assets keep their extension.
+export function cloudinaryPublicIdFromUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== 'string') return null
+  const m = url.match(/res\.cloudinary\.com\/[^/]+\/(image|raw|video)\/upload\/([^?#]+)/)
+  if (!m) return null
+  let rest = m[2]
+  const v = rest.match(/(?:^|\/)v\d+\/(.+)$/)
+  if (v) rest = v[1]
+  else if (/^[a-z]{1,3}_[^/]*\//.test(rest)) rest = rest.replace(/^[^/]+\//, '')
+  if (!rest) return null
+  return m[1] === 'raw' ? rest : stripExt(rest)
+}
+
+// The public_id a B2 path under cloudinary/ stands for.
+export function cloudinaryPublicIdFromPath(path: string): string | null {
+  const m = path.match(/^cloudinary\/(image|raw|video)\/(.+)$/)
+  if (!m) return null
+  return m[1] === 'raw' ? m[2] : stripExt(m[2])
+}
+
+export function collectCloudinaryRefs(orders: OrderRow[], uploads: UploadRow[]): CloudinaryRef[] {
+  const out = new Map<string, CloudinaryRef>()
+  const add = (publicId: string | null, r: Omit<CloudinaryRef, 'publicId'>) => { if (publicId && !out.has(publicId)) out.set(publicId, { publicId, ...r }) }
+  for (const u of uploads) {
+    const fields = { label: `Upload · ${u.file_name || u.id}`, ref: u.id, status: '', customer: '' }
+    add(u.cloudinary_public_id, fields)
+    add(cloudinaryPublicIdFromUrl(u.cloudinary_url), fields)
+    add(cloudinaryPublicIdFromUrl(u.original_url), fields)
+  }
+  for (const o of orders) {
+    const number = o.shopify_order_number != null && String(o.shopify_order_number) !== '' ? `#${o.shopify_order_number}` : o.id.slice(0, 8)
+    const status = o.status || ''
+    const fields = { label: `Order ${number} · ${o.product_title || ''} · customer upload`.replace(/\s+·\s+·/g, ' ·'), ref: o.id, status, customer: status === 'completed' ? (o.customer_name || '') : '' }
+    for (const m of jsonText(o.uploaded_files).matchAll(/https?:\/\/[^\s"'\\<>]*cloudinary\.com\/[^\s"'\\<>]*/g)) add(cloudinaryPublicIdFromUrl(m[0]), fields)
+  }
+  return Array.from(out.values())
+}
+
+// A reference counts as present when B2 holds its public_id in any form (an AI original stored raw as
+// `name.ai` satisfies a row that stored `name` without the extension).
+export function reconcileCloudinary(refs: CloudinaryRef[], listed: CloudinaryListed[]): ManifestRow[] {
+  const byId = new Map(refs.map(r => [r.publicId, r]))
+  const seen = new Set<string>()
+  const rows: ManifestRow[] = []
+  for (const f of listed) {
+    const id = cloudinaryPublicIdFromPath(f.path)
+    const r = id ? (byId.get(id) ?? byId.get(stripExt(id))) : undefined
+    if (id) { seen.add(id); seen.add(stripExt(id)) }
+    rows.push(r
+      ? { bucket: 'cloudinary', path: f.path, bytes: f.bytes, modified: f.modified, state: 'ok', kind: 'cloudinary', label: r.label, ref: r.ref, status: r.status, customer: r.customer }
+      : { bucket: 'cloudinary', path: f.path, bytes: f.bytes, modified: f.modified, state: 'orphan', kind: '', label: '', ref: '', status: '', customer: '' })
+  }
+  for (const r of refs) {
+    if (!seen.has(r.publicId)) rows.push({ bucket: 'cloudinary', path: `cloudinary/?/${r.publicId}`, bytes: '', modified: '', state: 'missing', kind: 'cloudinary', label: r.label, ref: r.ref, status: r.status, customer: r.customer })
+  }
+  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
+  rows.sort((a, b) => cmp(a.path, b.path))
+  return rows
+}
+
+// The optional `cloudinary` part of the script's body: null when the step is not configured (the script sends
+// JSON null), else [{ path, bytes, modified }].
+export function parseCloudinaryListing(body: unknown): CloudinaryListed[] | null {
+  if (!body || typeof body !== 'object') return null
+  const c = (body as { cloudinary?: unknown }).cloudinary
+  if (!Array.isArray(c)) return null
+  const out: CloudinaryListed[] = []
+  for (const f of c) {
+    if (!f || typeof f !== 'object') return null
+    const { path, bytes, modified } = f as Record<string, unknown>
+    if (typeof path !== 'string' || !path) return null
+    out.push({ path, bytes: typeof bytes === 'number' && Number.isFinite(bytes) ? bytes : 0, modified: typeof modified === 'string' ? modified : '' })
+  }
+  return out
+}
+
 // Join the database's references with rclone's listing. Without a listing (GET), every reference is a
 // 'ref' row with blank size/time. With one (POST), each listed file is 'ok' or 'orphan', and each
 // reference nothing was listed for is 'missing'.
@@ -209,9 +301,12 @@ export function summarize(rows: ManifestRow[]): ManifestSummary {
 }
 
 // The one-line form the backup log and the healthchecks.io ping carry.
-export function summaryLine(s: ManifestSummary, cloudinaryRefs: number): string {
+export function summaryLine(s: ManifestSummary, cloudinaryRefs: number, cloudinary?: ManifestSummary | null): string {
   const perBucket = Object.entries(s.buckets).sort().map(([b, n]) => `${b}=${n}`).join(' ')
-  return `files=${s.ok + s.orphan} ok=${s.ok} orphan=${s.orphan} missing=${s.missing} refs=${s.ref} cloudinary_refs_not_in_this_backup=${cloudinaryRefs} ${perBucket}`.trim()
+  const cloud = cloudinary
+    ? `cloudinary_refs=${cloudinaryRefs} cloudinary_ok=${cloudinary.ok} cloudinary_orphan=${cloudinary.orphan} cloudinary_missing=${cloudinary.missing}`
+    : `cloudinary_refs_not_in_this_backup=${cloudinaryRefs}`
+  return `files=${s.ok + s.orphan} ok=${s.ok} orphan=${s.orphan} missing=${s.missing} refs=${s.ref} ${cloud} ${perBucket}`.trim()
 }
 
 // RFC 4180: quote a field holding a comma, quote, CR or LF; double embedded quotes.
