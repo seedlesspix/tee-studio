@@ -85,16 +85,33 @@ if [ -n "$PURGE_DELETED_BEFORE" ]; then
   done
 fi
 
+echo "== 0.6 can B2 take a write? (Backblaze keeps enforcing its storage cap for a while after a purge)"
+if ! echo "$TODAY" | rclone rcat "B2:$B2_BUCKET/manifest/.write-check" 2>"$WORK/write-check.txt"; then
+  echo "B2 refuses writes: $(grep -o 'storage cap exceeded[^(]*' "$WORK/write-check.txt" | head -1 || tail -1 "$WORK/write-check.txt")"
+  echo "If that is the storage cap: Backblaze is still counting files that were just deleted. Wait 15–30 minutes and Run workflow again, or raise the cap on the Caps & Alerts page (usage will settle near 1.5 GB)."
+  false
+fi
+
 echo "== 1. files: every bucket -> B2 $B2_BUCKET/files/<bucket> (deletions to deleted/$TODAY/<bucket>)"
 for b in "${BUCKETS[@]}"; do
   echo "-- $b"
-  # Tripwire: a dry run first. More than a quarter of the bucket changing (and more than 100 files) is either a
-  # real bulk re-export (tick "allow mass change") or the 2026-12-01 bug shape — never let it refill the bucket.
+  # Tripwire: more than a quarter of the bucket changing (and more than 100 files) is either a real bulk re-export
+  # (tick "allow mass change") or the 2026-12-01 bug shape — never let it refill the bucket. Two independent
+  # counts, the larger wins: every "Skipped … as --dry-run" line of a dry run of the exact sync (what rclone itself
+  # would do), and rclone check's size-only difference list (new / gone / size-changed, independent of modtimes).
+  # The first failed run after the fix reported 2 while the real sync queued 16+ moves — hence the second count
+  # and the sample lines printed below, so the log shows WHAT would change, not just how many.
   SRC_N="$(rclone size --json "SUPA:$b" --fast-list | jq -r .count)"
-  WOULD="$(rclone sync "SUPA:$b" "B2:$B2_BUCKET/files/$b" --backup-dir "B2:$B2_BUCKET/deleted/$TODAY/$b" --update --fast-list --dry-run 2>&1 \
-    | grep -cE 'Skipped (copy|move|delete|remove) as --dry-run' || true)"
-  echo "   $SRC_N files in Supabase; $WOULD would change in B2"
-  if [ "$WOULD" -gt 100 ] && [ $((WOULD * 4)) -gt "$SRC_N" ] && [ "$ALLOW_MASS_CHANGE" != "1" ]; then
+  rclone sync "SUPA:$b" "B2:$B2_BUCKET/files/$b" --backup-dir "B2:$B2_BUCKET/deleted/$TODAY/$b" --update --fast-list --dry-run > "$WORK/dry-$b.txt" 2>&1 || true
+  WOULD="$(grep -c 'Skipped .* as --dry-run' "$WORK/dry-$b.txt" || true)"
+  DRY_ERR="$(grep -c 'ERROR' "$WORK/dry-$b.txt" || true)"
+  rclone check "SUPA:$b" "B2:$B2_BUCKET/files/$b" --size-only --fast-list --combined "$WORK/check-$b.txt" >/dev/null 2>&1 || true
+  DIFF="$(grep -cv '^=' "$WORK/check-$b.txt" 2>/dev/null || true)"
+  echo "   $SRC_N files in Supabase; dry run: $WOULD would change (${DRY_ERR} errors); size check: $DIFF differ (new / gone / size-changed)"
+  grep 'Skipped .* as --dry-run' "$WORK/dry-$b.txt" | head -3 | sed 's/^/     dry: /'
+  grep -v '^=' "$WORK/check-$b.txt" 2>/dev/null | head -3 | sed 's/^/     diff: /'
+  CHANGES=$(( WOULD > DIFF ? WOULD : DIFF ))
+  if [ "$CHANGES" -gt 100 ] && [ $((CHANGES * 4)) -gt "$SRC_N" ] && [ "$ALLOW_MASS_CHANGE" != "1" ]; then
     echo "   REFUSING: more than a quarter of $b would change. A real bulk re-export? Run workflow with 'allow mass change' ticked."
     false
   fi
