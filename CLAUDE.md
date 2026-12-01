@@ -294,15 +294,26 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   and the order page + My Designs (light grey) and admin (white) tiles show it on theirs. A cream fill (`#f2ebdd`,
   the theme's page color) was shipped for a few hours on 2026-11-30 and **reverted by Denise** ("product images on
   cream look odd") — don't bring it back; previews composited while it was live keep it until the design is
-  re-saved. JPEG mockups (Dad Hats) still carry their own baked background. The Supabase WebP display transform
+  re-saved. JPEG mockups (the OLD Dad Hats template, pending retirement) still carry their own baked background. The Supabase WebP display transform
   keeps alpha (verified). (3) **Framing**: the admin's ⚠ badges only catch an
   ASPECT change, so a re-export that moved the garment at the same size is invisible to them — the check is a
   sweep of every mockup file (garment alpha bounding box vs each zone's print areas, 20 px tolerance; scratchpad
   `framing-all.mjs` on 2026-11-30, may be cleared — ~15 min for 275 files). Re-run it after any bulk re-export.
   **Sweep result 2026-11-30 (all 275 rows):** 267 transparent, 0 outside the garment, 0 dimension changes, every
   Front/Back box centered within 35 px (Chest and sleeve boxes are off-center by design). The only opaque files
-  are the **8 Dad Hats (6245) mockups — they are JPEGs**, which cannot carry transparency; until they are
-  re-exported as PNG, a Dad Hat preview shows the JPEG's own background as a square on the cream composite.
+  are the **8 fronts of the OLD "Dad Hats" template (99ebae84, product `dad-hat`) — JPEGs**, which cannot carry
+  transparency. **Superseded 2026-11-30 by the NEW "Dad Hat" template** (6d45cb94, same style 6245, Shopify product
+  `dad-hat-copy` / 15444489699644, 16 colors, 32 transparent PNGs from its Shopify images; front box inside + centered
+  on every color): the old template is to be DEACTIVATED (never deleted — a saved design and an order reference it;
+  its 8 JPEG rows/files go only with Denise's approval) once the new one has its Hat Back + embroidery print areas, a
+  default color and a picker position. **Mockups admin "move to… / move all…" (2026-11-30; option (b) chosen over an
+  import-time alias):** re-files a mockup under another zone WITHOUT re-uploading. The Shopify import can only file
+  photos as Front/Back and a `_Back` filename parses as the shirt Back, so a hat's back photos always land in `back`
+  — an alias couldn't have helped here (no Hat Back area existed at import time, and the Shopify path has no HatBack
+  token). The move renames the storage file (`<color>_back.png` → `<color>_hat_back.png`, `app/lib/mockupMove.ts`,
+  tested) so a later Shopify re-import into the old zone can't overwrite it, keeps the `?v=`, carries the overlay,
+  and refuses — no half state — when the target slot is taken or the rename fails. The Dad Hat's 16 back photos were
+  moved this way (verified: rows under hat_back, new files 200, old paths gone).
 
 ### TypeScript Usage
 - **Interfaces** for component props and API responses (inline, not in separate files)

@@ -141,6 +141,11 @@ stitch-appropriate). One art can live in multiple categories (checklist).
 - "Import Front/Back from Shopify" fills EMPTY cells only; "Re-import
   (overwrite)" refreshes Shopify-sourced cells and warns before touching
   hand-uploads. Sleeve/hat mockups are never touched by either.
+- A mockup in the wrong position (e.g. a cap's back photos that arrived as
+  "Back" through the Shopify import, or a file you named `_Back`) doesn't
+  need re-uploading: use **move to…** under the tile, or **move all…** under
+  the column heading, to re-file it (e.g. Back → Hat Back). It refuses if
+  the target slot already has a mockup — delete that one first.
 
 **The architecture to remember:** the template admin owns ALL designer
 mockups. Shopify product pages only need marketing photos (fronts).

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ZONE_LABELS, normalizeColorKey, MIN_MOCKUP_PX } from '../../lib/mockupFilename'
 import { buildColorImageMap, getColorImages } from '../../lib/productImages'
+import { movedStoragePath, planColumnMove } from '../../lib/mockupMove'
 import type { Tables } from '@/types/database'
 
 // Print Zones Z1.1 — per-template Mockups grid. Shows what exists per color × zone (the mockups the
@@ -248,6 +249,82 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
     onMessage(`Removed overlay for ${color} · ${zoneLabel(zone)}.`)
   }
 
+  // Position re-assign (Denise, 2026-11-30): file an existing mockup under another zone WITHOUT re-uploading.
+  // Why: the Shopify import can only file photos as Front/Back, and a filename ending "_Back" parses as the shirt
+  // Back — so a hat's back photos land in `back`, a zone a hat never shows. Moves the storage object(s) too
+  // (`<color>_back.png` → `<color>_hat_back.png`, see mockupMove.ts) so a later Shopify re-import into the OLD zone
+  // can't overwrite the file under the moved row; the `?v=` cache-buster travels with it. Refuses — no half
+  // state — when the target slot is taken or the file can't be renamed. Returns an error string, or null.
+  const moveZone = async (color: string, fromZone: string, toZone: string): Promise<string | null> => {
+    const row = mockups[color]?.[fromZone]
+    if (!row) return 'no mockup in that position'
+    if (fromZone === toZone) return null
+    if (mockups[color]?.[toZone]) return `${zoneLabel(toZone)} already has a ${color} mockup — delete it first`
+    setBusy(`${color}::${fromZone}`)
+    const bucket = supabase.storage.from('garment-swatches')
+    const query = (u: string) => (u.includes('?') ? u.slice(u.indexOf('?')) : '')
+    type Relocated = { url: string; undo: (() => Promise<void>) | null }
+    const relocate = async (url: string): Promise<Relocated | { error: string }> => {
+      const from = storagePathFromUrl(url)
+      const to = from ? movedStoragePath(from, fromZone, toZone) : null
+      if (!from || !to) return { url, undo: null } // not in the naming convention — keep the file where it is
+      const { error } = await bucket.move(from, to)
+      if (error) return { error: `couldn't rename the file (${error.message})` }
+      return { url: `${bucket.getPublicUrl(to).data.publicUrl}${query(url)}`, undo: async () => { await bucket.move(to, from) } }
+    }
+    const base = await relocate(row.image_url)
+    if ('error' in base) { setBusy(null); return base.error }
+    let overlay: Relocated = { url: '', undo: null }
+    if (row.overlay_url) {
+      const o = await relocate(row.overlay_url)
+      if ('error' in o) { await base.undo?.(); setBusy(null); return o.error }
+      overlay = o
+    }
+    const { data, error } = await supabase.from('product_template_mockups')
+      .update({ zone: toZone, image_url: base.url, overlay_url: row.overlay_url ? overlay.url : row.overlay_url })
+      .eq('id', row.id).select().single()
+    if (error || !data) {
+      await overlay.undo?.(); await base.undo?.() // best effort: put the files back
+      setBusy(null)
+      return error?.message ?? 'save failed'
+    }
+    setMockups(m => {
+      const byZone = { ...(m[color] ?? {}) }
+      delete byZone[fromZone]
+      byZone[toZone] = data
+      return { ...m, [color]: byZone }
+    })
+    setBusy(null)
+    return null
+  }
+  const moveTargets = (zone: string) => sortZones(Array.from(new Set([...ZONE_ORDER, ...zones]))).filter(z => z !== zone)
+  const moveOne = async (color: string, from: string, to: string) => {
+    if (!window.confirm(`Move the ${color} · ${zoneLabel(from)} mockup to ${zoneLabel(to)}?`)) return
+    const err = await moveZone(color, from, to)
+    if (err) onMessage(`Couldn't move ${color} · ${zoneLabel(from)}: ${err}`, 'error')
+    else { onMessage(`Moved ${color} · ${zoneLabel(from)} → ${zoneLabel(to)}.`); onChanged?.() }
+  }
+  // Whole column at once (the misfiled-batch case): every color that has a mockup in `from` and none in `to`.
+  const moveColumn = async (from: string, to: string) => {
+    const cells = colors.filter(c => mockups[c]?.[from])
+    const { moves, blocked } = planColumnMove(cells, new Set(colors.filter(c => mockups[c]?.[to])))
+    if (!moves.length) {
+      onMessage(blocked.length ? `Nothing moved — ${zoneLabel(to)} already has a mockup for every one of these colors.` : `No ${zoneLabel(from)} mockups to move.`, 'error')
+      return
+    }
+    const stay = blocked.length ? `\n\n${blocked.length} will stay put — ${zoneLabel(to)} already has: ${blocked.join(', ')}.` : ''
+    if (!window.confirm(`Move ${moves.length} ${zoneLabel(from)} mockup${moves.length === 1 ? '' : 's'} to ${zoneLabel(to)}?${stay}`)) return
+    let ok = 0
+    const failures: string[] = []
+    for (const color of moves) {
+      const err = await moveZone(color, from, to)
+      if (err) failures.push(`${color}: ${err}`); else ok++
+    }
+    if (ok) onChanged?.()
+    if (!failures.length) onMessage(`Moved ${ok} mockup${ok === 1 ? '' : 's'} from ${zoneLabel(from)} to ${zoneLabel(to)}.${blocked.length ? ` ${blocked.length} left in place (already present in ${zoneLabel(to)}).` : ''}`)
+    else onMessage(`Moved ${ok} of ${moves.length}. First problem — ${failures[0]}`, 'error')
+  }
+
   // Warn-if-dims-differ guard: the overlay composites over the base via aspect-fit-contain, so a different
   // ASPECT ratio (not a scaled-but-same-shape file) is what misaligns the strings. Flag >2% aspect drift.
   const overlayFrameWarn = (r: MockupRow): boolean => {
@@ -402,7 +479,8 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
         </div>
       </div>
       <p className="text-xs text-gray-500 font-mono mb-4">
-        What exists per color × zone. Click any tile to upload or replace; ✕ deletes.
+        What exists per color × zone. Click any tile to upload or replace; ✕ deletes; <span className="text-gray-600">move to…</span> re-files a
+        mockup under another position without re-uploading (a hat’s “Back” photos arrive as Back — move the column to Hat Back).
         Sleeve/hat zones with no mockup show <span className="text-brand">⚠</span> (the designer has no fallback there);
         Front/Back fall back to the Shopify photo, so a gap there is fine. Bulk-add on the templates list.
       </p>
@@ -424,7 +502,16 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                 <th className="text-left text-[10px] font-mono uppercase text-gray-500 align-bottom pb-1">Color</th>
                 {zones.map(z => (
                   <th key={z} className="text-center text-[10px] font-mono uppercase text-gray-500 align-bottom pb-1 whitespace-nowrap">
-                    {zoneLabel(z)}
+                    <div>{zoneLabel(z)}</div>
+                    {colors.some(c => mockups[c]?.[z]) && (
+                      <select value="" disabled={!!busy} title={`Move every ${zoneLabel(z)} mockup to another position (no re-upload)`}
+                        aria-label={`Move all ${zoneLabel(z)} mockups`}
+                        onChange={e => { const to = e.target.value; e.target.value = ''; if (to) void moveColumn(z, to) }}
+                        className="mt-0.5 h-4 rounded border border-gray-200 bg-white text-[9px] font-mono normal-case tracking-normal text-gray-400 hover:border-brand">
+                        <option value="">move all…</option>
+                        {moveTargets(z).map(t => <option key={t} value={t}>{zoneLabel(t)}</option>)}
+                      </select>
+                    )}
                   </th>
                 ))}
               </tr>
@@ -498,6 +585,14 @@ export default function TemplateMockupsEditor({ templateId, shopifyProductId, on
                                   onChange={e => { const f = e.target.files?.[0]; if (f) uploadOverlay(color, zone, f); e.target.value = '' }} />
                               </label>
                             )}
+                            {/* Position re-assign: re-file this one mockup under another zone (no re-upload). */}
+                            <select value="" disabled={isBusy} title="Move this mockup to another position (no re-upload)"
+                              aria-label={`Move ${color} ${zoneLabel(zone)} to another position`}
+                              onChange={e => { const to = e.target.value; e.target.value = ''; if (to) void moveOne(color, zone, to) }}
+                              className="w-full h-5 rounded border border-gray-200 bg-white text-[9px] font-mono text-gray-500 hover:border-brand">
+                              <option value="">move to…</option>
+                              {moveTargets(zone).map(t => <option key={t} value={t}>{zoneLabel(t)}</option>)}
+                            </select>
                           </div>
                         ) : (
                           <label title={softMissing ? 'No mockup — the designer uses the Shopify photo here. Click to upload one anyway.' : 'Missing — click to upload this zone’s mockup'}
