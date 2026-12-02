@@ -1640,6 +1640,10 @@ discovery conversation. Full context in the `project_embroidery` memory.
   nightly space summary, a one-off `purge deleted before` input, and the read-only `storage-inspect.yml`. Data:
   792 orphan export files (353 MB, abandoned test orders Apr–Nov; no row pointed at them) were deleted from
   `design-exports` with Denise's approval; the 21 `saved/` thumbnails and other buckets' orphans were left alone.
+  Recovery runs added a B2 write pre-check (the cap is still enforced for a while after a purge) and taught that an
+  informational `grep` with no match must be `|| true`-guarded under `set -e`. **First clean run 2026-12-01 (allow
+  mass change ticked once):** 7 buckets match (1,215 files), Cloudinary 269 files / 459 MB copied, bucket 1,864 MB
+  all versions (`deleted/` 977 MB ages out over 30 days) — steady state under 1 GB.
 - Hosted on Vercel (inferred)
 - Environment variables must be set in Vercel dashboard for production (see the
   Environment Variables section above — mind the "Sensitive in Vercel" column)

@@ -252,5 +252,17 @@ Denise's approval, 792 export files of abandoned test orders (353 MB, April–No
 Supabase's `design-exports` bucket — files no order row pointed at; completed orders are never deleted, so
 none of them could have been order artwork.
 
+Two things the recovery runs taught (both now handled by the script): **B2 keeps enforcing its cap for a
+while after a purge** — the first run after deleting 8.5 GB was still refused with `storage_cap_exceeded` a
+minute later, so step 0.6 now writes a one-line test file first and stops with a plain "wait 15–30 minutes"
+message instead of failing mid-sync; and a `grep` that finds nothing exits 1, which under the script's strict
+mode ended a run that was otherwise fine — every informational grep is wrapped so it can't.
+
+**First clean run — 2026-12-01, 3:56 PM Chicago, with "allow mass change" ticked once** (the orphan purge, the
+Dad Hat moves and the Nov 30 re-exports all landed in one go): every bucket matched Supabase exactly (7 buckets,
+1,215 files), Cloudinary's whole account copied (269 files, 459 MB), and the bucket ended at **1,864 MB all
+versions** — `files/` 419 MB, `cloudinary/` 459 MB, `deleted/` 977 MB (the kept Nov 14 snapshot plus the day's
+moves; it ages out over 30 days), `manifest/` 5 MB. Steady state is therefore under 1 GB.
+
 If the bucket ever looks too big again: run **Storage backup — inspect** first and read where the space is.
 Never delete under `files/` or `cloudinary/` by hand.
