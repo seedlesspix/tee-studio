@@ -60,7 +60,8 @@ type SelectionPanelProps = {
     setTextDirection: (v: 'horizontal' | 'vertical') => void
     curveAmount: number
     setCurveAmount: Dispatch<SetStateAction<number>>
-    lockCurve?: boolean // hat-back: arc is template-locked, so the whole Curve control is hidden
+    lockCurve?: boolean // arc zone (hat back with an arc configured): size + curve are template-locked, so those controls are hidden
+    artUnavailable?: boolean // no library art supports the current method (the Art tool is hidden) — the embroidery note must not point at it
     textInches: { w: number; h: number } | null // D-20: the selected text's printed size (null = template has no inches)
     wrapNote: string | null // D-19: "wrapped to N lines to fit" when the designer broke a line the customer didn't type
     textIsMultiline: boolean
@@ -127,7 +128,7 @@ export default function SelectionPanel({
     fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor, textInches, wrapNote,
     textDirection, setTextDirection, curveAmount, setCurveAmount, lockCurve, textIsMultiline,
     textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic,
-    isUppercase, setIsUppercase,
+    isUppercase, setIsUppercase, artUnavailable,
   } = text
   const { handleImageUpload, handleImageDrop, uploadGuidance, uploadRightsOk, setUploadRightsOk, libraryUploads, libraryLoading, pickLibraryUpload, deleteLibraryUpload,
     removeWhite, removeBackground, eyedropperActive, setEyedropperActive, removeColorTol, setRemoveColorTol, imageEditBusy,
@@ -174,7 +175,9 @@ export default function SelectionPanel({
                     customer is working, instead of leaving a silent gap (pre-launch review D-40). */}
                 {printMethod === 'embroidery' && (
                   <p className="text-[11px] text-gray-500 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 leading-relaxed">
-                    {t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you.")}
+                    {artUnavailable
+                      ? t('designer.upload.unavailable_embroidery_text_only', "Uploads and art aren't available for embroidery yet — use text. Want your own logo stitched? Contact us and we'll digitize it for you.")
+                      : t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you.")}
                   </p>
                 )}
                 {/* Only shown when a text is selected — the one state where the

@@ -23,7 +23,7 @@ type EditArea = {
   height_in: number
   preset_label: string | null
   sort_order: number
-  curve_degrees: number | null // hat_back auto-curve arc (signed °): +=frown ∩, −=smile ∪; null → designer default (+45)
+  curve_degrees: number | null // hat_back arc (signed °): +=frown ∩, −=smile ∪; null/0 → NO arc: a normal rectangular area (2026-12-02)
   curve_path?: CurvePathPts | null // Z-hp type-on-path: drawn {p0,peak,p2} in natural-px; supersedes curve_degrees
   mockup_natural_w?: number | null // natural px of the mockup this box was drawn on — for the drift check
   mockup_natural_h?: number | null // vs the mockup now shown (designer + customer see the managed mockup)
@@ -640,15 +640,15 @@ export default function PrintAreaEditor({
                 {/* Hat-Back Auto-Curve (Z-hat-1) — degrees FALLBACK when no arc is drawn. */}
                 {selected.side === 'hat_back' && (
                   <div className="col-span-2 rounded border border-gray-200 bg-gray-50 p-2">
-                    <label className="text-[10px] text-gray-600 font-mono uppercase">Hat-back curve (°) — fallback</label>
+                    <label className="text-[10px] text-gray-600 font-mono uppercase">Hat-back curve (°) — optional</label>
                     <div className="flex items-start gap-2 mt-1">
                       <input type="number" step={1} min={-360} max={360}
                         value={selected.curve_degrees ?? ''}
                         onChange={e => { const v = e.target.value; patch(selected._key, { curve_degrees: v === '' ? null : Math.max(-360, Math.min(360, parseInt(v) || 0)) }) }}
-                        placeholder="45"
+                        placeholder="none"
                         className="w-24 shrink-0 bg-white border border-gray-300 rounded px-2 py-1 text-sm font-mono outline-none focus:border-brand placeholder-gray-400" />
                       <span className="text-[11px] text-gray-500 leading-snug">
-                        How far the text arcs to follow the cap opening. <strong>Positive = frown ∩</strong> (over the opening), negative = smile ∪; a bigger number = a deeper curve (try 80–120 for a tight follow). Blank uses the default <strong>45</strong> (gentle frown). If a deep curve shrinks the text, increase this zone&apos;s <strong>height (in)</strong> to give the arc room.
+                        How far the text arcs to follow the cap opening. <strong>Positive = frown ∩</strong> (over the opening), negative = smile ∪; a bigger number = a deeper curve (try 80–120 for a tight follow). <strong>Blank = no arc:</strong> text on this area stays straight and free-sized like any other print area, and the dashed box shows. Enter a value (or draw an arc above) to lock text to a curve. If a deep curve shrinks the text, increase this zone&apos;s <strong>height (in)</strong> to give the arc room.
                       </span>
                     </div>
                   </div>

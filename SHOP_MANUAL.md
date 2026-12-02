@@ -186,8 +186,14 @@ warnings, and cut files. Embroidery-only-on-chest garments: give the template
 an embroidery Front area (chest-size) and NO embroidery back area — the Back
 zone disappears in embroidery mode automatically.
 
-**Hat backs:** draw the text arc on the mockup (endpoints + bulge). Text
-auto-curves along it, fixed letter height, text-only zone.
+**Hat backs:** a hat-back area is curved ONLY if you configure an arc on it
+(draw the arc on the mockup, or enter a degrees value). With an arc, text
+auto-curves along it at a fixed letter height and is locked to the curve.
+Leave both blank and the area behaves like any other print box: straight text,
+free size, dashed box shown. Which tools appear comes from the METHOD, not the
+zone: Upload is hidden in embroidery; Art is hidden while no art is tagged for
+the method (so embroidery is text-only until you tag embroidery art); Names &
+Numbers never appears on a hat back.
 
 ## Pricing & discounts
 

@@ -528,6 +528,27 @@ trusting a read, ask "what does this surface refuse to show me?"
   reproduced; needs the reviewer's screenshot (font, curve, garment) to go further. D-52 "picker ✕ took two
   clicks": one ✕ closes the deep-link picker in Chromium, WebKit desktop and WebKit phone (Playwright,
   2026-11-30); not reproduced; needs the device/browser. Both re-open on evidence.
+- **Hat back: arc mode is PER PRINT AREA, tools are PER METHOD (SHIPPED 2026-12-02, Denise's Dad Hat test).**
+  The hat back used to be hard-wired by ZONE NAME: every `hat_back` zone was text-only, single-line and
+  arc-locked with a built-in 45° frown even when the template had no arc, and its print box was hidden
+  (the arc guide only draws a DRAWN `curve_path`). So the Print hat back (no arc configured) showed no box,
+  forced "Set by the hat arc", hid Art/Upload, and dropped curved text at the box center. Now: **arc zone =
+  the ACTIVE METHOD's area for that zone has a drawn `curve_path` or a non-zero `curve_degrees`**
+  (`areaHasArc` in `app/lib/toolVisibility.ts`, tested; `arcZones` state + ref set in
+  `applyTemplateAreaForMethod`, `isArcZone()` / `arcCurve()` / `arcPath()` replace the old `isHatBack()`
+  trio). No arc = an ordinary rectangular area (straight text, free size, box shown). The box is hidden only
+  when a DRAWN arc replaces it with the guide; a degrees-only arc (the Dad Hat's embroidery back, 45°) keeps
+  the dashed box. **Tool visibility** is the pure `hiddenToolKeys`: Upload hidden by METHOD (embroidery),
+  **Art hidden when no active art supports the method** (a HEAD count per method — embroidery has 0 items
+  tagged today, so it is text-only until art is tagged for embroidery in the Art Library; then the tool
+  appears by itself), Names hidden on a hat back / in embroidery / when the template turns N&N off. The
+  greeting CTAs and the under-the-box embroidery note follow the same rule (a text-only variant string,
+  `designer.upload.unavailable_embroidery_text_only`, while art is unavailable). The admin's degrees field
+  no longer implies a default ("Blank = no arc"). **Pricing was DATA, not code:** `designer_pricing`
+  Print × `hat_back` carried `price_add` 5.00 from the 2026-08-13 zone seed ($30 + $5 = $35 on a back-only
+  hat); the designer reads the row correctly, method-filtered. Verified headless (Chromium, dev server):
+  Print/Back → dashed box, straight text, Size slider, Upload + Art in the rail, no Names; Embroidery/Back →
+  arc-locked text, lock note, Upload + Art hidden, box visible, no page errors.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

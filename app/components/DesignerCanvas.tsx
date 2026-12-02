@@ -18,6 +18,7 @@ import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
 import { normalizeColorKey } from '../lib/mockupFilename'
 import { deriveProductZones, zoneLabel, customerZoneLabel, isSleeveZone } from '../lib/zones'
+import { areaHasArc, hasDrawnArc, hiddenToolKeys } from '../lib/toolVisibility'
 import { AUTODRAFT_KEY, buildEnvelope, parseEnvelope, shouldRestore } from '../lib/autodraft'
 import { allowNextLeave, shouldPromptBeforeLeave } from '../lib/leaveGuard'
 import { placedInches, lowResTier, effectiveDpi } from '../lib/lowRes'
@@ -125,9 +126,9 @@ const methodLabel = (m: string) => METHOD_LABELS[m] || m
 // raster (can't be embroidered); names = the print cut-file N&N (embroidered N&N needs stitch files,
 // a future thread). Keep Text (embroidery fonts) · Thread colors · Art (embroidery clipart) · Curve.
 const HIDDEN_FOR_EMBROIDERY = ['upload', 'names']
-// Hat-back is TEXT-ONLY (v1 decision): no uploads, no Art, no N&N on the back of a hat — the zone is a
-// single curved text locked to the template arc. Hide those tools the same way embroidery hides its unusable ones.
-const HIDDEN_FOR_HAT_BACK = ['upload', 'clipart', 'names']
+// The full tool-visibility rule (Upload by method, Art by whether any art supports the method, Names by zone /
+// method / template) is the pure `hiddenToolKeys` in app/lib/toolVisibility.ts — the old "hat_back is
+// text-only" zone rule (2026-12-02) lives on only for Names & Numbers there.
 // Customer-facing address for the "email us the big file" valve. Shown in the reject
 // message so an oversize file still reaches the shop.
 const SUPPORT_EMAIL = 'orders@tshirtdeli.com' // TODO(Denise): confirm the real address
@@ -450,6 +451,9 @@ export default function DesignerCanvas({
   // designer_pricing now carries a `zone` on every active row (front/back backfilled), so one map covers
   // all zones. Charge = sum of this map over the zones that actually have design content.
   const [zonePricing, setZonePricing] = useState<Record<string, number>>({ front: 12, back: 12 })
+  // Per method: is there at least one active library art item that supports it? Drives whether the Art tool is
+  // offered at all (hidden when known-zero — embroidery until art is tagged for it; unknown = shown).
+  const [artAvailableByMethod, setArtAvailableByMethod] = useState<Record<string, boolean>>({})
   const [dbFonts, setDbFonts] = useState<{ label: string; value: string; category?: string | null }[]>([])
   const [dbColors, setDbColors] = useState<{ label: string; hex: string }[]>([])
   // The method dbFonts/dbColors were loaded FOR. Both methods have non-empty sets, so "is the embroidery
@@ -791,6 +795,15 @@ export default function DesignerCanvas({
               data.forEach((row: any) => { if (row.zone) map[row.zone] = parseFloat(row.price_add) })
               setZonePricing(map)
             }
+          })
+        // Art for this method? Count only (HEAD) — the Art tool hides when it is known to be zero.
+        supabase
+          .from('clipart_items')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .contains('supported_methods', [printMethod])
+          .then(({ count, error }) => {
+            if (!error && typeof count === 'number') setArtAvailableByMethod(prev => ({ ...prev, [printMethod]: count > 0 }))
           })
       })
     }
@@ -1138,6 +1151,13 @@ export default function DesignerCanvas({
   // applyTemplateAreaForMethod alongside the % box.
   const extraZonePrintAreaSnapRef = useRef<Record<string, any>>({})
   const extraZonePrintAreaIdRef = useRef<Record<string, string | null>>({})
+  // Arc zones (2026-12-02): the zones whose ACTIVE-METHOD print area carries an arc (a drawn `curve_path` or a
+  // non-zero `curve_degrees`) — text there is baked onto the curve and size/rotation-locked. Set alongside the
+  // snaps in applyTemplateAreaForMethod; ref for callbacks, state for render. Replaces the old rule that EVERY
+  // hat_back zone was an arc (which forced a 45° frown + "Set by the hat arc" on a Print hat back with no arc
+  // configured, and hid its print box). A zone with no arc is an ordinary rectangular print area.
+  const arcZonesRef = useRef<Set<string>>(new Set())
+  const [arcZones, setArcZones] = useState<Set<string>>(() => new Set())
   // Reference guides (chest guide): SECONDARY print areas of a side (beyond its primary design box — e.g. a
   // "Left Chest" front area) are shown as dashed labelled outlines. Placement/size references only — NOT
   // design zones, never priced. Keyed by side. Populated in applyTemplateAreaForMethod.
@@ -1527,6 +1547,12 @@ export default function DesignerCanvas({
     extraZonePrintAreaRef.current = extraPct
     extraZonePrintAreaSnapRef.current = extraSnap
     extraZonePrintAreaIdRef.current = extraId
+    // Arc zones for THIS method: any zone whose primary area carries an arc (admin exposes the arc fields on the
+    // hat back today; the check is generic so a future curved zone needs no designer change).
+    const arcs = new Set<string>()
+    for (const side of Array.from(new Set(forMethod.map(a => a.side)))) { if (areaHasArc(pickSide(side))) arcs.add(side) }
+    arcZonesRef.current = arcs
+    setArcZones(prev => (prev.size === arcs.size && Array.from(arcs).every(z => prev.has(z))) ? prev : arcs)
 
     // Reference guides: every SECONDARY area of a side (beyond its primary design box) → a dashed labelled
     // outline. Primarily the front "chest" guide; generic so any side can carry one. Reference-only.
@@ -1594,11 +1620,18 @@ export default function DesignerCanvas({
     if (!namesNumbersEnabled && activeTab === 'names') setActiveTab('text')
   }, [namesNumbersEnabled, activeTab])
 
-  // Hat-back is text-only: if the view switches to the hat back while a now-hidden tool tab is active,
-  // drop to Text so the customer never sees an Upload/Art/Names panel for a zone that forbids them.
+  // Rail / band tools to hide for THIS method + zone (pure rule in app/lib/toolVisibility.ts): Upload + Names in
+  // embroidery, Art when no library art supports the method (embroidery today — the tool appears by itself once
+  // art is tagged for it), Names on a hat back and on templates with N&N off. Undefined = show everything.
+  const artAvailable = printMethod ? artAvailableByMethod[printMethod] : undefined
+  const railHiddenKeysList = hiddenToolKeys({ printMethod, zone: shirtView, artAvailable, namesNumbersEnabled })
+  const railHiddenKeys = railHiddenKeysList.length ? railHiddenKeysList : undefined
+  const railHiddenKeysKey = railHiddenKeysList.join(',')
+  // If the active tool tab just became hidden (method toggle, zone switch, art count resolved), drop to Text so
+  // the customer never sits on a panel the rail no longer shows.
   useEffect(() => {
-    if (shirtView === 'hat_back' && HIDDEN_FOR_HAT_BACK.includes(activeTab)) setActiveTab('text')
-  }, [shirtView, activeTab])
+    if (railHiddenKeysKey.split(',').includes(activeTab)) setActiveTab('text')
+  }, [railHiddenKeysKey, activeTab])
 
   // Warn+convert follow-through: after a confirmed switch to embroidery, restyle existing text to the
   // now-loaded embroidery font + thread color. The embroidery fonts/colors load ASYNC after setPrintMethod,
@@ -2729,31 +2762,33 @@ export default function DesignerCanvas({
     return img
   }
 
-  // ── Hat-Back Auto-Curve (Z-hat-2) ────────────────────────────────────────────────────────────────
-  // Text in the hat_back zone is ALWAYS a curved image at the template's arc, centered + locked in the
-  // box (arc/position/fit locked, like the N&N jersey stack); font + thread color stay the customer's.
+  // ── Arc zones (was "Hat-Back Auto-Curve", Z-hat-2) ──────────────────────────────────────────────
+  // Text in an ARC ZONE (a zone whose active-method print area has a drawn arc or a non-zero degrees value —
+  // see arcZonesRef) is ALWAYS a curved image at the template's arc, centered + size/rotation-locked in the
+  // box (like the N&N jersey stack); font + thread color stay the customer's. A zone WITHOUT an arc configured
+  // (e.g. a Print hat back) is a normal rectangular area: straight text, free size, box shown (2026-12-02).
   // POSITIVE = frown ∩ over the cap opening (verified on a real cap — the engine's "curve-up" is a frown).
-  const HAT_BACK_DEFAULT_CURVE = 45 // gentle frown; the template's curve_degrees overrides.
+  const HAT_BACK_DEFAULT_CURVE = 45 // safety fallback only: an arc zone always has degrees or a drawn path.
   // Type-on-path text renders at ONE fixed height (the arc controls placement/curvature, not size), so it
-  // reads consistently regardless of the size slider (which is locked for hat_back). Long text shrinks to
+  // reads consistently regardless of the size slider (which is locked in arc zones). Long text shrinks to
   // fit the path; short text sits centered at this size. Tunable; per-zone override is a small follow-up.
   const HAT_ARC_FONT_PX = 40
-  const hatBackCurve = (): number => {
-    const snap = extraZonePrintAreaSnapRef.current['hat_back'] as { curve_degrees?: number | null } | undefined
-    const c = snap?.curve_degrees
-    // Never 0 — hat backs are curved-only; a null/0 config falls back to the gentle-frown default.
+  // The active-method print-area ROW for a zone (front/back keep their own snap refs; other zones share a map).
+  const arcSnap = (zone: string): any =>
+    zone === 'front' ? printAreaFrontSnapRef.current : zone === 'back' ? printAreaBackSnapRef.current : extraZonePrintAreaSnapRef.current[zone]
+  const arcCurve = (zone: string = shirtViewRef.current): number => {
+    const c = (arcSnap(zone) as { curve_degrees?: number | null } | null | undefined)?.curve_degrees
     return c == null || c === 0 ? HAT_BACK_DEFAULT_CURVE : c
   }
-  const isHatBack = () => shirtViewRef.current === 'hat_back'
-  // Type-on-path (Z-hp-5): the hat_back zone's ADMIN-DRAWN arc, converted from mockup natural-px into the
+  const isArcZone = (zone: string = shirtViewRef.current) => arcZonesRef.current.has(zone)
+  // Type-on-path (Z-hp-5): the zone's ADMIN-DRAWN arc, converted from mockup natural-px into the
   // 680×850 canvas via the SAME objectFit:contain transform the print box uses (mockupPxToCanvas), returned
-  // as {p0,control,p2}. Null when no arc was drawn → the caller falls back to the hatBackCurve() degrees model.
-  const hatBackPath = (): { p0: Pt; control: Pt; p2: Pt } | null => {
-    const snap = extraZonePrintAreaSnapRef.current['hat_back'] as
+  // as {p0,control,p2}. Null when no arc was drawn → the caller falls back to the arcCurve() degrees model.
+  const arcPath = (zone: string = shirtViewRef.current): { p0: Pt; control: Pt; p2: Pt } | null => {
+    const snap = arcSnap(zone) as
       { curve_path?: { p0?: Pt; peak?: Pt; p2?: Pt } | null; mockup_natural_w?: number | null; mockup_natural_h?: number | null } | undefined
-    const cp = snap?.curve_path
-    const ok = (p: unknown): p is Pt => !!p && typeof (p as Pt).x === 'number' && typeof (p as Pt).y === 'number'
-    if (!cp || !ok(cp.p0) || !ok(cp.peak) || !ok(cp.p2)) return null
+    if (!hasDrawnArc(snap)) return null
+    const cp = snap!.curve_path as { p0: Pt; peak: Pt; p2: Pt }
     const nat = mockupNaturalRef.current
     const nw = snap?.mockup_natural_w || nat?.w || 0
     const nh = snap?.mockup_natural_h || nat?.h || 0
@@ -2812,7 +2847,7 @@ export default function DesignerCanvas({
       const rebaked = await recurveWithFont(o, curLTRB)
       if (shirtViewRef.current !== view0 || !canvas.contains(o)) continue
       canvas.remove(o); canvas.add(rebaked)
-      if (isHatBack()) applyHatBackLock(rebaked)
+      if (isArcZone()) applyHatBackLock(rebaked)
     }
     if (shirtViewRef.current !== view0) return
     const arr = otherRef.current
@@ -2939,7 +2974,7 @@ export default function DesignerCanvas({
     // Snapshot the values THIS bake uses (closure over this render's state).
     // Hat-back is curved-only: a 0 here (e.g. from a stray reflect) must never straighten it — force the
     // template arc. Everywhere else uses the real curveAmount.
-    const cAmount = (isHatBack() && curveAmount === 0) ? hatBackCurve() : curveAmount
+    const cAmount = (isArcZone() && curveAmount === 0) ? arcCurve() : curveAmount
     const cFont = selectedFont, cSize = fontSize
     const cFill = textColor, cBold = isBold, cItalic = isItalic
 
@@ -3001,7 +3036,7 @@ export default function DesignerCanvas({
       )
       if (myToken !== curveTokenRef.current) return  // superseded while baking/decoding
       swap(img)
-      if (isHatBack()) applyHatBackLock(img) // re-lock after a hat-back re-bake — position preserved (no re-center)
+      if (isArcZone()) applyHatBackLock(img) // re-lock after a hat-back re-bake — position preserved (no re-center)
     }
 
     // Coalesce to one bake per animation frame; the cleanup cancels a not-yet-fired
@@ -3558,18 +3593,18 @@ export default function DesignerCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shirtView, selectedColor, colorImageMap])
 
-  // Hat-Back Auto-Curve (Z-hat-2): Fabric doesn't serialize lock* props, so a restored hat-back curved
-  // text comes back draggable. Re-lock any curved text whenever the hat_back zone is shown (lock only — no
-  // re-center, so multiple placements keep their saved positions).
+  // Arc zones (Z-hat-2): Fabric doesn't serialize lock* props, so a restored arc-zone curved text comes back
+  // draggable. Re-lock any curved text whenever an ARC zone is shown (lock only — no re-center, so multiple
+  // placements keep their saved positions). A zone without an arc is left alone: its curved text is ordinary.
   useEffect(() => {
-    if (shirtView !== 'hat_back') return
+    if (!arcZones.has(shirtView)) return
     const canvas = fabricCanvasRef.current
     if (!canvas) return
     let touched = false
     canvas.getObjects().forEach((o: any) => { if (o._isCurvedText) { o.set(HAT_BACK_LOCK); touched = true } })
     if (touched) canvas.renderAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shirtView])
+  }, [shirtView, arcZones])
 
   // N&N auto-open-on-back lives in the tab-CLICK handler (handleSelectTab), NOT a [activeTab] effect —
   // an effect fires on every entry into the tab (re-yanking a deliberate flip to Front) and also on the
@@ -3775,17 +3810,17 @@ export default function DesignerCanvas({
     const bounds = getPrintAreaBounds()
     // Hat-back (Z-hat-2): text is ALWAYS a curved image at the template arc, centered + locked in the box
     // — never a straight IText. The stamped _curveAmount makes re-select + re-word self-consistent after.
-    if (isHatBack()) {
+    if (isArcZone()) {
       // Z-hp-5: if the template has a DRAWN arc, the text follows it (placed at the arc's center); else the
-      // degrees model at the box center. hatBackCurve() is the fallback; a path supersedes it (curveAmount
+      // degrees model at the box center. arcCurve() is the fallback; a path supersedes it (curveAmount
       // is ignored by the renderer when a path is present).
-      const arc = hatBackPath()
+      const arc = arcPath()
       const center = arc ? arcPlacementCenter(arc) : null
       const cx = center ? center.x : (bounds ? (bounds.left + bounds.right) / 2 : 280)
       const cy = center ? center.y : (bounds ? (bounds.top + bounds.bottom) / 2 : 378)
       const img = await bakeCurvedArc(
         pendingTextRef.current.replace(/\n/g, ' '),
-        { curveAmount: arc ? 0 : hatBackCurve(), fontSize: arc ? HAT_ARC_FONT_PX : fontSize, fontFamily: selectedFont, fill: textColor, bold: isBold, italic: isItalic, charSpacing: letterSpacing * 10, path: arc ?? undefined, uppercase: isUppercase },
+        { curveAmount: arc ? 0 : arcCurve(), fontSize: arc ? HAT_ARC_FONT_PX : fontSize, fontFamily: selectedFont, fill: textColor, bold: isBold, italic: isItalic, charSpacing: letterSpacing * 10, path: arc ?? undefined, uppercase: isUppercase },
         cx, cy, bounds,
       )
       if (!img) return
@@ -3833,7 +3868,7 @@ export default function DesignerCanvas({
   // nothing selected the first keystroke spawns one. Either way the shirt
   // updates on every keystroke — wrapped and inside the print area.
   const handleTextInputChange = (value: string) => {
-    if (isHatBack()) value = value.replace(/\n/g, ' ') // hat-back is single-line — collapse any newline
+    if (isArcZone()) value = value.replace(/\n/g, ' ') // hat-back is single-line — collapse any newline
     markDirty()
     setTextInput(value)
     setSelectedTextPreview(value.trim())
@@ -5124,16 +5159,18 @@ export default function DesignerCanvas({
     // the keyboard for a focus that happens within the user gesture) and a retry once the band has mounted
     // the box (pre-launch review D-53: the on-shirt Add Text "did nothing" on phones).
     onAddText: () => { bandSelectTab('text'); textInputRef.current?.focus(); setTimeout(() => textInputRef.current?.focus(), 0) },
-    // Upload isn't offered in embroidery (same rule as the rail's HIDDEN_FOR_EMBROIDERY) — omit the
-    // greeting's Upload CTA so it can't confuse customers with an option that does nothing there.
-    // Upload/Art/Names are all omitted on the hat-back (text-only zone) — same rule as railHiddenKeys.
-    onUpload: (printMethod === 'embroidery' || shirtView === 'hat_back') ? undefined : () => { setActiveTab('upload'); setBandOpen(true) },
-    onAddArt: shirtView === 'hat_back' ? undefined : () => { setActiveTab('clipart'); setBandOpen(true) },
-    // Names & Numbers CTA — hidden for the same reasons the rail hides the 'names' tab:
-    // embroidery mode, templates with N&N turned off, and the text-only hat-back (see railHiddenKeys).
-    onNames: (printMethod === 'embroidery' || !namesNumbersEnabled || shirtView === 'hat_back') ? undefined : () => { handleSelectTab('names'); setBandOpen(true) }, // handleSelectTab (not setActiveTab) so the N&N CTA also auto-opens on the Back, same as the Names tab
-    // Embroidery hides Upload on purpose — say why in the greeting instead of leaving a silent gap (D-40).
-    note: printMethod === 'embroidery' ? t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you.") : undefined,
+    // The greeting's CTAs follow the SAME rule as the rail (railHiddenKeys — Upload by method, Art by whether
+    // any art supports the method, Names by zone/method/template), so a CTA is never offered for a hidden tool.
+    onUpload: railHiddenKeys?.includes('upload') ? undefined : () => { setActiveTab('upload'); setBandOpen(true) },
+    onAddArt: railHiddenKeys?.includes('clipart') ? undefined : () => { setActiveTab('clipart'); setBandOpen(true) },
+    onNames: railHiddenKeys?.includes('names') ? undefined : () => { handleSelectTab('names'); setBandOpen(true) }, // handleSelectTab (not setActiveTab) so the N&N CTA also auto-opens on the Back, same as the Names tab
+    // Embroidery hides Upload on purpose — say why in the greeting instead of leaving a silent gap (D-40). When
+    // the Art tool is hidden too (no art tagged for embroidery yet), the note must not send them to it.
+    note: printMethod === 'embroidery'
+      ? (artAvailable === false
+        ? t('designer.upload.unavailable_embroidery_text_only', "Uploads and art aren't available for embroidery yet — use text. Want your own logo stitched? Contact us and we'll digitize it for you.")
+        : t('designer.upload.unavailable_embroidery', "Uploads aren't available for embroidery — use text or our art library. Want your own logo stitched? Contact us and we'll digitize it for you."))
+      : undefined,
     loggedIn, // #25b: hide the "log in to keep this design" tip once signed in
   } : null
   // Per-side surcharge. designer_pricing.sides is a SIDE IDENTITY (1 = Front,
@@ -5701,7 +5738,7 @@ export default function DesignerCanvas({
   // time (desktop left aside OR mobile sheet), so its textInputRef binds to a
   // single textarea (two live copies would fight over the ref).
   // Hat-back is curved-only + the arc is template-locked, so the Curve control is hidden there.
-  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: shirtView === 'hat_back' }
+  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: arcZones.has(shirtView), artUnavailable: artAvailable === false }
   // ── Layers ──────────────────────────────────────────────────────────────────
   // A per-side list of everything on the shirt (FRONT-most first) for the Layers tool. Recomputed each
   // render from the live canvas; re-renders are driven by layersTick (reorder + selection), the
@@ -5838,15 +5875,7 @@ export default function DesignerCanvas({
       }}
     />
   )
-  // Rail tools to hide for THIS product: Upload+Names in embroidery mode, and Names when the product's
-  // template turns Names & Numbers off (accessories etc.). Undefined = show everything.
-  const railHiddenKeys = (() => {
-    const hidden: string[] = []
-    if (printMethod === 'embroidery') hidden.push(...HIDDEN_FOR_EMBROIDERY)
-    if (shirtView === 'hat_back') hidden.push(...HIDDEN_FOR_HAT_BACK.filter(k => !hidden.includes(k)))
-    if (!namesNumbersEnabled && !hidden.includes('names')) hidden.push('names')
-    return hidden.length ? hidden : undefined
-  })()
+  // (railHiddenKeys — the rail/band hidden-tool list — is computed early, next to the tab-drop effect.)
 
   // Print/Embroidery segmented control (embroidery mode) — shared by the desktop aside header AND the
   // mobile band so BOTH surfaces can switch method. Only when the product supports >1. Active = quiet
@@ -6257,7 +6286,7 @@ export default function DesignerCanvas({
             willChange: view.zoom !== 1 ? 'transform' : undefined,
           }}>
             <div style={{ width: 680, height: 850, transformOrigin: 'top left', transform: stageScale !== 1 ? `scale(${stageScale})` : undefined }}>
-              <CanvasStage canvasRef={canvasRef} shirtImgRef={shirtImgRef} printArea={printArea} hidePrintAreaBorder={shirtView === 'hat_back'} overlayUrl={zoneOverlayUrl(shirtView, selectedColor) || null} arcGuide={shirtView === 'hat_back' && !zoneHasContent('hat_back') ? hatBackPath() : null} referenceGuides={referenceGuidesRef.current[shirtView] || []} guidesVisible={showGuides || interacting} onReady={handleCanvasReady} emptyState={emptyState} />
+              <CanvasStage canvasRef={canvasRef} shirtImgRef={shirtImgRef} printArea={printArea} hidePrintAreaBorder={arcZones.has(shirtView) && !!arcPath(shirtView)} overlayUrl={zoneOverlayUrl(shirtView, selectedColor) || null} arcGuide={arcZones.has(shirtView) && !zoneHasContent(shirtView) ? arcPath(shirtView) : null} referenceGuides={referenceGuidesRef.current[shirtView] || []} guidesVisible={showGuides || interacting} onReady={handleCanvasReady} emptyState={emptyState} />
             </div>
             {/* "Thinking" overlay for async ops (Remove Background API round-trip, edits + their
                 re-upload, converted-file uploads). Silence reads as broken; the spinner reads as
