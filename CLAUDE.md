@@ -304,9 +304,20 @@ Compare versions in `supabase/migrations/` filenames against the output of MCP `
   are the **8 fronts of the OLD "Dad Hats" template (99ebae84, product `dad-hat`) — JPEGs**, which cannot carry
   transparency. **Superseded 2026-11-30 by the NEW "Dad Hat" template** (6d45cb94, same style 6245, Shopify product
   `dad-hat-copy` / 15444489699644, 16 colors, 32 transparent PNGs from its Shopify images; front box inside + centered
-  on every color): the old template is to be DEACTIVATED (never deleted — a saved design and an order reference it;
-  its 8 JPEG rows/files go only with Denise's approval) once the new one has its Hat Back + embroidery print areas, a
-  default color and a picker position. **Mockups admin "move to… / move all…" (2026-11-30; option (b) chosen over an
+  on every color). **Denise DELETED the old template outright on 2026-12-01** (the admin's Delete, not a deactivate):
+  its colors / mockup rows / print areas cascaded away, and `design_orders.template_id` is `ON DELETE SET NULL`, so
+  the one saved test design on it (Aug 6, "Dad Hats", embroidery, product `E - Dad Hat` 9537237254460 — still live)
+  now has no template link and would open on the legacy metafield path. No order artwork was involved. **The
+  admin's template Delete does NOT remove storage files** (`deleteTemplate` in `app/admin/templates/page.tsx` is a
+  bare row delete; the confirm text only mentions print areas) — the old template's 39 files (30 mockups 26.4 MB +
+  9 swatches 0.4 MB under `garment-swatches/…99ebae84…`) are ORPHANED and will show as `orphan` in the backup
+  manifest until Denise approves deleting them. Backlog: make Delete remove the template's storage folder (or say
+  it won't). **New Dad Hat state 2026-12-02:** active, picker position 18, volume tiers set, 32 mockups, print areas
+  front 5×2.4 in + hat_back 4×2.51 in — **for `screen_print` ONLY, while `supported_print_methods` also lists
+  `embroidery`**: a customer who picks Embroidery on this hat gets no print box at all (the designer takes the single
+  area matching the method; the "⚠ 0 areas" badge is per-template, not per-method, so it stays quiet). Either add
+  embroidery areas for both zones or drop embroidery from the template. Also **no default color yet** (all 16 at
+  `sort_order` 0 → amber "tied" hint; a deep link lands on database order = Sky Blue). **Mockups admin "move to… / move all…" (2026-11-30; option (b) chosen over an
   import-time alias):** re-files a mockup under another zone WITHOUT re-uploading. The Shopify import can only file
   photos as Front/Back and a `_Back` filename parses as the shirt Back, so a hat's back photos always land in `back`
   — an alias couldn't have helped here (no Hat Back area existed at import time, and the Shopify path has no HatBack
