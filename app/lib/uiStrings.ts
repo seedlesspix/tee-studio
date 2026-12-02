@@ -241,7 +241,9 @@ export const UI_STRINGS = {
 
   // ── Designer — Upload ──
   'designer.upload.artwork_label': { default: "Upload Artwork", group: "Designer — Upload", desc: "Label above the file-upload dropzone." },
-  'designer.upload.rights_confirm': { default: "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.", group: "Designer — Upload", desc: "BETA #32(a): pre-checked upload-rights confirmation next to the uploader. Unchecking it disables uploading." },
+  'designer.upload.rights_confirm': { default: "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.", group: "Designer — Upload", desc: "BETA #32(a): the upload-rights confirmation next to the uploader. UNTICKED by default since 2026-11-30 (D-27, deliberate); uploading is blocked until it is ticked." },
+  'designer.upload.rights_needed': { default: "Please tick the \"I own this artwork\" box first — then you can upload.", group: "Designer — Upload", desc: "Amber notice shown when the customer clicks/drops on the uploader while the rights box is still unticked (the box also pulses). Replaces a silent no-op (2026-12-02)." },
+  'designer.upload.rights_hint': { default: "Tick the box above to enable uploads.", group: "Designer — Upload", desc: "Small standing hint under the (muted) uploader while the rights box is unticked, desktop and mobile." },
   'designer.upload.drop_here': { default: "Drop image here", group: "Designer — Upload", desc: "Primary prompt inside the upload dropzone." },
   'designer.upload.formats': { default: "JPG · PNG · HEIC · SVG · AI · PSD · PDF", group: "Designer — Upload", desc: "List of accepted upload file formats shown under the dropzone prompt (HEIC = iPhone photos, converted on upload)." },
   'designer.notice_dismiss': { default: "Dismiss", group: "Designer — General", desc: "Accessible label of the ✕ on the on-page notice strip (the designer's replacement for browser alert popups)." },

@@ -52,3 +52,11 @@ export function hiddenToolKeys(input: ToolVisibilityInput): string[] {
   if (!input.namesNumbersEnabled && !hidden.includes('names')) hidden.push('names')
   return hidden
 }
+
+/** The dotted arc guide shows only while the customer is WORKING WITH TEXT on an arc zone: the text box has
+ *  the caret, or a text is selected (typing and dragging both imply one of these). Nothing selected → no
+ *  guide (Denise, 2026-12-02). The guide is a DOM overlay on the stage, never a canvas object, so it cannot
+ *  appear in a saved preview, an order-page image or a cart image — those composite the Fabric canvas only. */
+export function shouldShowArcGuide(i: { isArcZone: boolean; textBoxFocused: boolean; textSelected: boolean }): boolean {
+  return i.isArcZone && (i.textBoxFocused || i.textSelected)
+}

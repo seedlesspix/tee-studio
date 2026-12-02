@@ -549,6 +549,28 @@ trusting a read, ask "what does this surface refuse to show me?"
   hat); the designer reads the row correctly, method-filtered. Verified headless (Chromium, dev server):
   Print/Back → dashed box, straight text, Size slider, Upload + Art in the rail, no Names; Embroidery/Back →
   arc-locked text, lock note, Upload + Art hidden, box visible, no page errors.
+  **Arc guide shows only while working with text (2026-12-02, Denise):** the dotted guide fades in while the
+  caret is in the text box or a text is selected (`shouldShowArcGuide`, tested; `textBoxFocused` from document
+  `focusin`/`focusout` + `selectedObjectType`) and out when nothing is selected, on BOTH arc kinds: a drawn
+  `curve_path` as before, and a degrees-only area now gets a COMPUTED guide (`degreesArcGuide` in
+  `app/lib/curvePath.ts`, tested — same angle; fitted to the placed curved text's rendered width + center via
+  `getScaledWidth`/`getCenterPoint`, else ~80% of the box centered on it; |deg| clamped to 150° because one
+  quadratic cannot trace a near-circle; a drawn arc wins over degrees, matching the bake). The guide is a DOM
+  `<svg data-arc-guide>` in `CanvasStage`, never a canvas object, so `exportCanvasPNG` (garment + Fabric canvas
+  + overlay) cannot include it — saved previews, order-page images and cart images are guide-free by
+  construction. The dashed print box is now ALWAYS shown on arc zones (`hidePrintAreaBorder` no longer passed)
+  since the guide is idle-hidden. Each curve re-bake bumps `arcGuideTick` (the swap mutes the selection event, so
+  the fitted guide otherwise rendered one bake behind the words). **Data note:** both live arc areas (Dad Hat
+  embroidery back — Denise drew its arc on 2026-12-02 — and the Snapback Print back) carry a DRAWN path, so the
+  degrees-only branch was verified by stripping `curve_path` from the template REST response in flight
+  (Playwright `page.route`): guide chord = text width, text on the degrees model, no page errors.
+  **Upload-rights gate made visible (D-27 follow-up, same day):** an upload attempt with "I own this artwork"
+  unticked used to do nothing (disabled input + silent return in `handleImageUpload`). Now the dropzone /
+  mobile button is `aria-disabled` with a standing amber hint (`designer.upload.rights_hint`); a click or drop
+  raises the amber `Notice` (`designer.upload.rights_needed`, via `requestUploadRights` — also from the
+  `handleImageUpload` gate) and the checkbox pulses (`ring-amber-400` 1.8 s, `rightsHighlightTick`) in
+  `SelectionPanel` and `MobileUploadBand`. The box still starts UNTICKED (deliberate). Verified headless on
+  1440×900 and 390×844: no file chooser opens while unticked, one opens after ticking.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

@@ -36,6 +36,7 @@ export default function CanvasStage({
   hidePrintAreaBorder = false,
   overlayUrl = null,
   arcGuide = null,
+  arcGuideVisible = true,
   referenceGuides = [],
   guidesVisible = true,
   onReady,
@@ -56,9 +57,11 @@ export default function CanvasStage({
   // Reference guides are hidden until the customer drags/resizes (or turns "Show guides" on) — they fade
   // in/out so the box + label never sit on top of finished artwork (Denise, 2026-10-23).
   guidesVisible?: boolean
-  // Type-on-path (Z-hp #2): the drawn arc the customer's hat-back text follows, in 680×850 canvas-px, shown
-  // as a subtle dotted guide so they see the line before + while typing. Null off the hat_back zone.
+  // Arc zones (Z-hp #2): the arc the customer's text follows (drawn, or computed for a degrees-only zone), in
+  // 680×850 canvas-px, shown as a subtle dotted guide. Null off arc zones. `arcGuideVisible` fades it in only
+  // while the customer is working with text (box focused / text selected) — a DOM overlay, never exported.
   arcGuide?: { p0: { x: number; y: number }; control: { x: number; y: number }; p2: { x: number; y: number } } | null
+  arcGuideVisible?: boolean
   onReady: (canvas: any) => void
   emptyState?: EmptyState | null
 }) {
@@ -140,8 +143,8 @@ export default function CanvasStage({
       {/* Type-on-path arc guide (Z-hp #2): the dotted line the hat-back text follows. A white halo under a
           dark dash so it reads on both light and dark caps, matching the print box's halo treatment. */}
       {arcGuide && (
-        <svg width={680} height={850} viewBox="0 0 680 850"
-          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 2 }}>
+        <svg width={680} height={850} viewBox="0 0 680 850" data-arc-guide aria-hidden={!arcGuideVisible}
+          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 2, opacity: arcGuideVisible ? 1 : 0, transition: 'opacity 220ms ease' }}>
           {(() => {
             const d = `M ${arcGuide.p0.x} ${arcGuide.p0.y} Q ${arcGuide.control.x} ${arcGuide.control.y} ${arcGuide.p2.x} ${arcGuide.p2.y}`
             return (

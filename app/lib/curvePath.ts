@@ -100,3 +100,35 @@ export function pathTextLayout(p0: Pt, control: Pt, p2: Pt, glyphWidths: number[
   }
   return { glyphs, scale, pathLength }
 }
+
+// A GUIDE arc for a degrees-only configuration (no drawn path): the dotted line the designer shows while the
+// customer works with text on an arc zone (Denise, 2026-12-02 — "give degrees-only arcs a computed guide").
+// The degrees model bakes text so it spans exactly |degrees| of a circle whose radius = text length ÷ angle,
+// centered in the print box. With a curved text already on the zone, pass its rendered width + center as `fit`
+// and the guide traces THAT text (same angle, chord = its width) — the cue follows what the customer typed. With
+// nothing typed yet the guide assumes a text that fills `fraction` of the box width, centered on the box — the
+// spot the first bake lands. Positive = frown ∩ (peak above the ends), negative = smile ∪ (same sign convention
+// as the slider). |degrees| is clamped to GUIDE_MAX_DEG: one quadratic cannot trace a near-circle, and the guide
+// is a cue, the bake is the truth. Null for 0 / non-finite degrees or an empty box (= no arc, nothing to show).
+export const GUIDE_MAX_DEG = 150
+export interface GuideBox { left: number; top: number; width: number; height: number }
+export interface GuideFit { chord: number; cx: number; cy: number }
+export function degreesArcGuide(box: GuideBox, degrees: number, fraction = 0.8, fit?: GuideFit | null): { p0: Pt; control: Pt; p2: Pt } | null {
+  if (!Number.isFinite(degrees) || degrees === 0 || !(box.width > 0)) return null
+  const theta = Math.max((Math.min(GUIDE_MAX_DEG, Math.abs(degrees)) * Math.PI) / 180, 1e-3)
+  const half = theta / 2
+  const fitted = !!fit && Number.isFinite(fit.chord) && fit.chord > 0 && Number.isFinite(fit.cx) && Number.isFinite(fit.cy)
+  // radius from the text length (empty zone) or from the chord the placed text spans (fitted)
+  const r = fitted ? fit!.chord / (2 * Math.sin(half)) : (box.width * fraction) / theta
+  const chord = fitted ? fit!.chord : 2 * r * Math.sin(half)
+  const sag = r * (1 - Math.cos(half))
+  const cx = fitted ? fit!.cx : box.left + box.width / 2
+  const cy = fitted ? fit!.cy : box.top + box.height / 2
+  const frown = degrees > 0
+  const endY = frown ? cy + sag / 2 : cy - sag / 2
+  const peakY = frown ? cy - sag / 2 : cy + sag / 2
+  const p0 = { x: cx - chord / 2, y: endY }
+  const p2 = { x: cx + chord / 2, y: endY }
+  const peak = { x: cx, y: peakY }
+  return { p0, control: bezierControlFromPeak(p0, peak, p2), p2 }
+}

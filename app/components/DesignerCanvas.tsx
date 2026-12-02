@@ -18,7 +18,8 @@ import { getProduct } from '../lib/shopify'
 import { buildColorImageMap, getColorImages } from '../lib/productImages'
 import { normalizeColorKey } from '../lib/mockupFilename'
 import { deriveProductZones, zoneLabel, customerZoneLabel, isSleeveZone } from '../lib/zones'
-import { areaHasArc, hasDrawnArc, hiddenToolKeys } from '../lib/toolVisibility'
+import { areaHasArc, hasDrawnArc, hiddenToolKeys, shouldShowArcGuide } from '../lib/toolVisibility'
+import { degreesArcGuide } from '../lib/curvePath'
 import { AUTODRAFT_KEY, buildEnvelope, parseEnvelope, shouldRestore } from '../lib/autodraft'
 import { allowNextLeave, shouldPromptBeforeLeave } from '../lib/leaveGuard'
 import { placedInches, lowResTier, effectiveDpi } from '../lib/lowRes'
@@ -1489,6 +1490,19 @@ export default function DesignerCanvas({
   const [showGuides, setShowGuides] = useState<boolean>(() => { try { return typeof window !== 'undefined' && window.localStorage.getItem(GUIDES_KEY) === '1' } catch { return false } })
   const toggleGuides = () => setShowGuides(v => { try { window.localStorage.setItem(GUIDES_KEY, v ? '0' : '1') } catch { /* ignore */ } return !v })
   const [interacting, setInteracting] = useState(false)
+  // Is the caret in the text box? (The desktop panel and the mobile band mount the same ref.) With a selected
+  // text, this drives the arc guide: shown while the customer works with text, gone when nothing is selected.
+  const [textBoxFocused, setTextBoxFocused] = useState(false)
+  // Bumped after every curve re-bake: the swap mutes the selection event (curveBakingRef), so without this the
+  // guide fitted to the placed text would render one bake behind the words.
+  const [, setArcGuideTick] = useState(0)
+  useEffect(() => {
+    const sync = () => setTextBoxFocused(!!textInputRef.current && document.activeElement === textInputRef.current)
+    const onOut = () => { setTimeout(sync, 0) } // activeElement is <body> during focusout; read it after the move
+    document.addEventListener('focusin', sync)
+    document.addEventListener('focusout', onOut)
+    return () => { document.removeEventListener('focusin', sync); document.removeEventListener('focusout', onOut) }
+  }, [])
   const interactingRef = useRef(false)
   const beginInteract = () => { if (!interactingRef.current) { interactingRef.current = true; setInteracting(true) } }
   const endInteract = () => { if (interactingRef.current) { interactingRef.current = false; setInteracting(false) } }
@@ -2798,6 +2812,27 @@ export default function DesignerCanvas({
     const peak = mockupPxToCanvas(cp.peak, nw, nh)
     return { p0, control: bezierControlFromPeak(p0, peak, p2), p2 }
   }
+  // The zone's print box (%): front/back from the pair ref, every other zone from the extra map.
+  const zoneBoxPct = (zone: string): PrintAreaPct | null | undefined =>
+    zone === 'front' ? printAreaDataRef.current?.front : zone === 'back' ? printAreaDataRef.current?.back : extraZonePrintAreaRef.current[zone]
+  // The dotted guide for an arc zone: the drawn arc when there is one, else a COMPUTED arc for a degrees-only
+  // configuration (so there is always something to show — Denise, 2026-12-02). Null off arc zones. It is a DOM
+  // overlay on the stage (CanvasStage), never a canvas object, so no export / preview / cart image carries it.
+  const arcGuideFor = (zone: string): { p0: Pt; control: Pt; p2: Pt } | null => {
+    if (!arcZonesRef.current.has(zone)) return null
+    const drawn = arcPath(zone)
+    if (drawn) return drawn
+    const pct = zoneBoxPct(zone)
+    if (!pct) return null
+    // Fit the guide to the curved text already on the zone (its rendered width + center) so the dotted line
+    // traces what the customer typed; with nothing typed yet it assumes ~80% of the box. Live canvas = the
+    // current zone only (other zones' objects are swapped out into refs).
+    const live = zone === shirtViewRef.current ? fabricCanvasRef.current : null
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const curved = live?.getObjects().find((o: any) => o._isCurvedText && !o._curvePath) as any
+    const fit = curved ? (() => { const c = curved.getCenterPoint(); return { chord: curved.getScaledWidth(), cx: c.x, cy: c.y } })() : null
+    return degreesArcGuide(boxFromPct(pct), arcCurve(zone), 0.8, fit)
+  }
   // Drop point for a baked path-text: the drawn arc's bbox center in canvas-px (glyphs sit centered on the
   // path, so this lands the text where the admin drew it). Sampled from the quadratic.
   const arcPlacementCenter = (path: { p0: Pt; control: Pt; p2: Pt }): { x: number; y: number } => {
@@ -3004,6 +3039,7 @@ export default function DesignerCanvas({
         _activeObj = next
         canvas.renderAll()
         void refreshEmbLookRef.current() // re-apply the embroidery look to the swapped-in curved image / IText
+        setArcGuideTick(t => t + 1) // the arc guide re-fits to the re-baked text (degrees-only arc zones)
       }
 
       // curve === 0 → back to an editable IText. A type-on-path text (Z-hp) is NOT straightened by the
@@ -4069,10 +4105,17 @@ export default function DesignerCanvas({
     }
   }
 
+  // The rights box starts UNTICKED on purpose (D-27). An upload attempt before it is ticked used to do nothing at
+  // all (disabled input, silent return); now it says why (amber notice) and the panels pulse the box (this tick).
+  const [rightsHighlightTick, setRightsHighlightTick] = useState(0)
+  const requestUploadRights = () => {
+    notify(t('designer.upload.rights_needed', 'Please tick the "I own this artwork" box first — then you can upload.'))
+    setRightsHighlightTick(n => n + 1)
+  }
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file || !fabricCanvas) return
-    if (!uploadRightsOkRef.current) return // BETA #32(a) — rights not affirmed; block the upload (covers drop too)
+    if (!uploadRightsOkRef.current) { requestUploadRights(); try { e.target.value = '' } catch { /* synthetic event from a drop */ } return } // BETA #32(a) / D-27
 
     // Reject oversize BEFORE any upload attempt. Cloudinary rejects files over the plan
     // cap (MAX_UPLOAD_MB); that failure used to be silent (esp. PDFs — preview kept,
@@ -5738,6 +5781,8 @@ export default function DesignerCanvas({
   // time (desktop left aside OR mobile sheet), so its textInputRef binds to a
   // single textarea (two live copies would fight over the ref).
   // Hat-back is curved-only + the arc is template-locked, so the Curve control is hidden there.
+  // Arc guide: only while the customer is working with text on an arc zone (box focused / text selected).
+  const arcGuideVisible = shouldShowArcGuide({ isArcZone: arcZones.has(shirtView), textBoxFocused, textSelected: selectedObjectType === 'text' })
   const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: arcZones.has(shirtView), artUnavailable: artAvailable === false }
   // ── Layers ──────────────────────────────────────────────────────────────────
   // A per-side list of everything on the shirt (FRONT-most first) for the Layers tool. Recomputed each
@@ -5840,7 +5885,7 @@ export default function DesignerCanvas({
       dbColors={dbColors}
       deleteSelected={deleteSelected}
       text={textProps}
-      upload={{ handleImageUpload, handleImageDrop, uploadGuidance: uploadGuidanceText, uploadRightsOk, setUploadRightsOk, libraryUploads, libraryLoading, pickLibraryUpload, deleteLibraryUpload, removeWhite: removeWhiteFromSelected, removeBackground: removeBackgroundFromSelected, eyedropperActive, setEyedropperActive, removeColorTol, setRemoveColorTol, imageEditBusy, colorPreview, applyColorRemoval, cancelColorRemoval, startCrop, cropMode, applyCrop, cancelCrop: cleanupCrop, lowResWarning, printSizeAvailable: printPreviewAvailable, onPreviewPrintSize: openPrintSizePreview }}
+      upload={{ handleImageUpload, handleImageDrop, uploadGuidance: uploadGuidanceText, uploadRightsOk, setUploadRightsOk, onRightsNeeded: requestUploadRights, rightsHighlightTick, libraryUploads, libraryLoading, pickLibraryUpload, deleteLibraryUpload, removeWhite: removeWhiteFromSelected, removeBackground: removeBackgroundFromSelected, eyedropperActive, setEyedropperActive, removeColorTol, setRemoveColorTol, imageEditBusy, colorPreview, applyColorRemoval, cancelColorRemoval, startCrop, cropMode, applyCrop, cancelCrop: cleanupCrop, lowResWarning, printSizeAvailable: printPreviewAvailable, onPreviewPrintSize: openPrintSizePreview }}
       clipart={{ printMethod, handleClipartSelect, recolorSvg, setSelectedSvgColor, selectedSvgColor }}
     />
   )
@@ -5923,6 +5968,8 @@ export default function DesignerCanvas({
         uploadGuidance={uploadGuidanceText}
         uploadRightsOk={uploadRightsOk}
         setUploadRightsOk={setUploadRightsOk}
+        onRightsNeeded={requestUploadRights}
+        rightsHighlightTick={rightsHighlightTick}
         libraryUploads={libraryUploads}
         libraryLoading={libraryLoading}
         pickLibraryUpload={pickLibraryUpload}
@@ -6286,7 +6333,7 @@ export default function DesignerCanvas({
             willChange: view.zoom !== 1 ? 'transform' : undefined,
           }}>
             <div style={{ width: 680, height: 850, transformOrigin: 'top left', transform: stageScale !== 1 ? `scale(${stageScale})` : undefined }}>
-              <CanvasStage canvasRef={canvasRef} shirtImgRef={shirtImgRef} printArea={printArea} hidePrintAreaBorder={arcZones.has(shirtView) && !!arcPath(shirtView)} overlayUrl={zoneOverlayUrl(shirtView, selectedColor) || null} arcGuide={arcZones.has(shirtView) && !zoneHasContent(shirtView) ? arcPath(shirtView) : null} referenceGuides={referenceGuidesRef.current[shirtView] || []} guidesVisible={showGuides || interacting} onReady={handleCanvasReady} emptyState={emptyState} />
+              <CanvasStage canvasRef={canvasRef} shirtImgRef={shirtImgRef} printArea={printArea} overlayUrl={zoneOverlayUrl(shirtView, selectedColor) || null} arcGuide={arcZones.has(shirtView) ? arcGuideFor(shirtView) : null} arcGuideVisible={arcGuideVisible} referenceGuides={referenceGuidesRef.current[shirtView] || []} guidesVisible={showGuides || interacting} onReady={handleCanvasReady} emptyState={emptyState} />
             </div>
             {/* "Thinking" overlay for async ops (Remove Background API round-trip, edits + their
                 re-upload, converted-file uploads). Silence reads as broken; the spinner reads as

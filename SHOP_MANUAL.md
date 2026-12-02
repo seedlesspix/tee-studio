@@ -193,7 +193,11 @@ Leave both blank and the area behaves like any other print box: straight text,
 free size, dashed box shown. Which tools appear comes from the METHOD, not the
 zone: Upload is hidden in embroidery; Art is hidden while no art is tagged for
 the method (so embroidery is text-only until you tag embroidery art); Names &
-Numbers never appears on a hat back.
+Numbers never appears on a hat back. While the customer is typing or has the
+text selected, a dotted guide shows the arc — the line you drew, or for a
+degrees-only arc a computed curve that follows their text. It hides when
+nothing is selected and is never part of previews or order images. If you both
+draw an arc and enter degrees, the drawn arc wins.
 
 ## Pricing & discounts
 

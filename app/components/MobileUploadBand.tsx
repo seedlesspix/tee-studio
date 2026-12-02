@@ -1,4 +1,5 @@
 'use client'
+import { useEffect, useRef, useState } from 'react'
 import { ZoomIn } from 'lucide-react'
 import MyUploadsPanel, { type UploadItem } from './MyUploadsPanel'
 import MobileAlignRow from './MobileAlignRow'
@@ -16,6 +17,8 @@ export default function MobileUploadBand({
   uploadGuidance,
   uploadRightsOk,
   setUploadRightsOk,
+  onRightsNeeded,
+  rightsHighlightTick,
   libraryUploads,
   libraryLoading,
   pickLibraryUpload,
@@ -43,8 +46,10 @@ export default function MobileUploadBand({
 }: {
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   uploadGuidance: string
-  uploadRightsOk: boolean // BETA #32(a)
+  uploadRightsOk: boolean // BETA #32(a) — unticked by default (D-27)
   setUploadRightsOk: React.Dispatch<React.SetStateAction<boolean>>
+  onRightsNeeded: () => void // upload attempted while unticked → amber notice (parent) + the box pulses here
+  rightsHighlightTick: number
   libraryUploads: UploadItem[]
   libraryLoading: boolean
   pickLibraryUpload: (item: UploadItem) => void
@@ -71,6 +76,16 @@ export default function MobileUploadBand({
   onPreviewPrintSize?: () => void
 }) {
   const t = useT()
+  // D-27 follow-up (2026-12-02): pulse the rights box when an upload is attempted before it is ticked.
+  const rightsBoxRef = useRef<HTMLLabelElement>(null)
+  const [rightsPulse, setRightsPulse] = useState(false)
+  useEffect(() => {
+    if (!rightsHighlightTick) return
+    setRightsPulse(true)
+    rightsBoxRef.current?.scrollIntoView({ block: 'nearest' })
+    const id = setTimeout(() => setRightsPulse(false), 1800)
+    return () => clearTimeout(id)
+  }, [rightsHighlightTick])
   if (selectedObjectType === 'image') {
     return (
       <div className="flex h-full flex-col justify-center gap-2 overflow-y-auto px-3">
@@ -130,19 +145,25 @@ export default function MobileUploadBand({
   // Nothing selected → upload + library.
   return (
     <div className="flex h-full flex-col gap-2">
-      {/* BETA #32(a) — rights confirmation, pre-checked. Unchecking disables the uploader. */}
-      <label className="flex shrink-0 items-start gap-2 cursor-pointer">
+      {/* BETA #32(a) — rights confirmation, UNTICKED by default (D-27). A tap on the muted Upload button before
+          ticking explains why (notice + this box pulses) instead of doing nothing. */}
+      <label ref={rightsBoxRef} data-rights-box className={`flex shrink-0 items-start gap-2 cursor-pointer rounded-md transition-shadow ${rightsPulse ? 'ring-2 ring-amber-400 ring-offset-2 bg-amber-50' : ''}`}>
         <input type="checkbox" checked={uploadRightsOk} onChange={e => setUploadRightsOk(e.target.checked)}
           className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer" />
         <span className="text-[11px] leading-snug text-gray-500">{t('designer.upload.rights_confirm', "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.")}</span>
       </label>
       <div className="flex shrink-0 items-center gap-2">
-        <label className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 transition-colors ${uploadRightsOk ? 'cursor-pointer hover:border-brand hover:text-brand' : 'opacity-50 cursor-not-allowed'}`}>
+        <label data-upload-dropzone aria-disabled={!uploadRightsOk}
+          onClick={e => { if (!uploadRightsOk) { e.preventDefault(); onRightsNeeded() } }}
+          className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 transition-colors ${uploadRightsOk ? 'cursor-pointer hover:border-brand hover:text-brand' : 'opacity-60 cursor-not-allowed'}`}>
           <span className="text-lg leading-none">⬆</span> {t('designer.upload.upload_image', 'Upload image')}
           <input type="file" accept={ACCEPT} onChange={handleImageUpload} disabled={!uploadRightsOk} className="hidden" />
         </label>
         <span className="truncate text-[11px] text-gray-400">{t('designer.upload.formats', 'JPG · PNG · SVG · AI · PSD · PDF')}</span>
       </div>
+      {!uploadRightsOk && (
+        <p className="shrink-0 text-[11px] leading-snug text-amber-700">{t('designer.upload.rights_hint', 'Tick the box above to enable uploads.')}</p>
+      )}
       <p className="shrink-0 text-[11px] leading-snug text-gray-400">{uploadGuidance}</p>
       <MyUploadsPanel
         uploads={libraryUploads}

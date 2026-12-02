@@ -1,5 +1,5 @@
 'use client'
-import { type Dispatch, type SetStateAction, type RefObject, type ChangeEventHandler, type DragEventHandler } from 'react'
+import { type Dispatch, type SetStateAction, type RefObject, type ChangeEventHandler, type DragEventHandler, useEffect, useRef, useState } from 'react'
 import { AlignLeft, AlignCenter, AlignRight, AlignJustify, MoveHorizontal, MoveVertical, Upload, ZoomIn } from 'lucide-react'
 import ClipartPanel, { type ArtMeta } from './ClipartPanel'
 import MyUploadsPanel, { type UploadItem } from './MyUploadsPanel'
@@ -78,8 +78,10 @@ type SelectionPanelProps = {
     handleImageUpload: ChangeEventHandler<HTMLInputElement>
     handleImageDrop: DragEventHandler
     uploadGuidance: string
-    uploadRightsOk: boolean // BETA #32(a) — pre-checked rights confirmation; unchecking disables uploading
+    uploadRightsOk: boolean // BETA #32(a) — rights confirmation, UNTICKED by default (D-27); uploading is blocked until ticked
     setUploadRightsOk: Dispatch<SetStateAction<boolean>>
+    onRightsNeeded: () => void // upload attempted while unticked → amber notice (parent) + the box pulses here
+    rightsHighlightTick: number // bumps on every such attempt
     libraryUploads: UploadItem[]
     libraryLoading: boolean
     pickLibraryUpload: (item: UploadItem) => void
@@ -130,10 +132,22 @@ export default function SelectionPanel({
     textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic,
     isUppercase, setIsUppercase, artUnavailable,
   } = text
-  const { handleImageUpload, handleImageDrop, uploadGuidance, uploadRightsOk, setUploadRightsOk, libraryUploads, libraryLoading, pickLibraryUpload, deleteLibraryUpload,
+  const { handleImageUpload, handleImageDrop, uploadGuidance, uploadRightsOk, setUploadRightsOk, onRightsNeeded, rightsHighlightTick, libraryUploads, libraryLoading, pickLibraryUpload, deleteLibraryUpload,
     removeWhite, removeBackground, eyedropperActive, setEyedropperActive, removeColorTol, setRemoveColorTol, imageEditBusy,
     colorPreview, applyColorRemoval, cancelColorRemoval, startCrop, cropMode, applyCrop, cancelCrop, lowResWarning,
     printSizeAvailable, onPreviewPrintSize } = upload
+  // D-27 follow-up (2026-12-02): an upload attempt with the rights box unticked pulses the box (ring + focus) so
+  // the amber notice has something to point at.
+  const rightsBoxRef = useRef<HTMLLabelElement>(null)
+  const [rightsPulse, setRightsPulse] = useState(false)
+  useEffect(() => {
+    if (!rightsHighlightTick) return
+    setRightsPulse(true)
+    rightsBoxRef.current?.scrollIntoView({ block: 'nearest' })
+    rightsBoxRef.current?.querySelector('input')?.focus()
+    const id = setTimeout(() => setRightsPulse(false), 1800)
+    return () => clearTimeout(id)
+  }, [rightsHighlightTick])
   const { printMethod, handleClipartSelect, recolorSvg, setSelectedSvgColor, selectedSvgColor } = clipart
   // A selected CURVED text is a baked image: only font/size/color/bold/italic
   // re-bake (they're the curve effect's deps). Letter-spacing, uppercase (AA),
@@ -381,16 +395,20 @@ export default function SelectionPanel({
             {activeTab === 'upload' && (
               <div>
                 <label className="text-xs text-gray-800 uppercase tracking-widest font-mono">{t('designer.upload.artwork_label', 'Upload Artwork')}</label>
-                {/* BETA #32(a) — rights confirmation, pre-checked. Unchecking disables the uploader. */}
-                <label className="mt-2 flex items-start gap-2 cursor-pointer">
+                {/* BETA #32(a) — rights confirmation, UNTICKED by default (D-27). Until ticked the uploader is muted
+                    and any click/drop on it explains why (notice + this box pulses) instead of doing nothing. */}
+                <label ref={rightsBoxRef} data-rights-box className={`mt-2 flex items-start gap-2 cursor-pointer rounded-md transition-shadow ${rightsPulse ? 'ring-2 ring-amber-400 ring-offset-2 bg-amber-50' : ''}`}>
                   <input type="checkbox" checked={uploadRightsOk} onChange={e => setUploadRightsOk(e.target.checked)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer" />
                   <span className="text-[11px] leading-snug text-gray-600">{t('designer.upload.rights_confirm', "I own this artwork or have permission to use it. Uploading images that belong to someone else — photos, logos, or trademarked designs — is against the law, and it's on me, not T-Shirt Deli.")}</span>
                 </label>
                 <label
+                  data-upload-dropzone
+                  aria-disabled={!uploadRightsOk}
+                  onClick={e => { if (!uploadRightsOk) { e.preventDefault(); onRightsNeeded() } }}
                   onDragOver={e => e.preventDefault()}
-                  onDrop={uploadRightsOk ? handleImageDrop : (e => e.preventDefault())}
-                  className={`mt-2 flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 transition-all ${uploadRightsOk ? 'border-gray-200 cursor-pointer hover:border-brand hover:bg-brand/5' : 'border-gray-200 opacity-50 cursor-not-allowed'}`}>
+                  onDrop={e => { if (uploadRightsOk) handleImageDrop(e); else { e.preventDefault(); onRightsNeeded() } }}
+                  className={`mt-2 flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 transition-all ${uploadRightsOk ? 'border-gray-200 cursor-pointer hover:border-brand hover:bg-brand/5' : 'border-gray-200 opacity-60 cursor-not-allowed'}`}>
                   <Upload size={28} className="mb-3 text-gray-500" strokeWidth={1.75} />
                   <span className="text-sm text-gray-800 text-center">
                     {t('designer.upload.drop_here', 'Drop image here')}<br />
@@ -398,6 +416,9 @@ export default function SelectionPanel({
                   </span>
                   <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/heic,image/heif,application/pdf,.pdf,.svg,.png,.jpg,.jpeg,.webp,.ai,.psd,.heic,.heif" onChange={handleImageUpload} disabled={!uploadRightsOk} className="hidden" />
                 </label>
+                {!uploadRightsOk && (
+                  <p className="mt-1.5 text-[11px] leading-snug text-amber-700">{t('designer.upload.rights_hint', 'Tick the box above to enable uploads.')}</p>
+                )}
                 <p className="mt-1.5 text-[11px] text-gray-500 leading-snug">{uploadGuidance}</p>
                 {/* A selected upload — image-editing tools (Phase 5) + Delete, ABOVE the uploads
                     strip (Denise #4). Remove White is one-tap; Remove a Color arms an eyedropper. */}
