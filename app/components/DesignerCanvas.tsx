@@ -6,7 +6,7 @@ let _activeObj: any = null
 let _layerSeq = 0
 const NN_ROW_ID = '__nn__' // the single collapsed "Names & Numbers" row's id
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useLayoutEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { isDarkHex, defaultInk, svgFillColors, shouldRecolorArtForDarkGarment } from '../lib/ink'
 import { cascadeSpawn, fitFactor } from '../lib/spawn'
@@ -19,7 +19,7 @@ import { buildColorImageMap, getColorImages } from '../lib/productImages'
 import { normalizeColorKey } from '../lib/mockupFilename'
 import { deriveProductZones, zoneLabel, customerZoneLabel, isSleeveZone } from '../lib/zones'
 import { areaHasArc, hasDrawnArc, hiddenToolKeys, shouldShowArcGuide } from '../lib/toolVisibility'
-import { degreesArcGuide } from '../lib/curvePath'
+import { degreesArcGuide, curveNudge, shiftPath } from '../lib/curvePath'
 import { AUTODRAFT_KEY, buildEnvelope, parseEnvelope, shouldRestore } from '../lib/autodraft'
 import { allowNextLeave, shouldPromptBeforeLeave } from '../lib/leaveGuard'
 import { placedInches, lowResTier, effectiveDpi } from '../lib/lowRes'
@@ -217,6 +217,7 @@ const CANVAS_CUSTOM_PROPS = ['_isSvg', '_originalText', '_currentColor', '_isCur
   // slider + font/size/color and adjusting the curve re-bakes from its OWN values.
   '_curveAmount', '_curveFontFamily', '_curveFontSize', '_curveFill', '_curveBold', '_curveItalic', '_curveCharSpacing', '_curveUppercase',
   '_curvePath', // Z-hp type-on-path: the admin-drawn quadratic a curved text follows (persist so re-open + the cut match)
+  '_curveAnchor', // where a type-on-path bake sits ON its arc (image center); nudge = center − anchor, derived (2026-12-02)
   '_curveDensity', // bake density of a curved image (2 since 2026-10-23); its Fabric scale = size / density — the cut engine divides it out
   '_isVectorUpload', // an uploaded SVG (vector) — excluded from the low-res warning (client + bench)
   '_cutFromDifferentSource', // convert/re-add whose bench cut-source differs from _uploadSrc — cut-edge preview suppressed (Lens 2)
@@ -1493,6 +1494,8 @@ export default function DesignerCanvas({
   // Is the caret in the text box? (The desktop panel and the mobile band mount the same ref.) With a selected
   // text, this drives the arc guide: shown while the customer works with text, gone when nothing is selected.
   const [textBoxFocused, setTextBoxFocused] = useState(false)
+  // Bumped after a keyboard / Align move of a type-on-path text so the guide re-renders at its new nudge.
+  const [, setArcGuideTick] = useState(0)
   useEffect(() => {
     const sync = () => setTextBoxFocused(!!textInputRef.current && document.activeElement === textInputRef.current)
     const onOut = () => { setTimeout(sync, 0) } // activeElement is <body> during focusout; read it after the move
@@ -1501,6 +1504,10 @@ export default function DesignerCanvas({
     return () => { document.removeEventListener('focusin', sync); document.removeEventListener('focusout', onOut) }
   }, [])
   const interactingRef = useRef(false)
+  // The nudge the arc guide was last RENDERED with — object:moving shifts the guide by (live − rendered) imperatively.
+  const arcGuideRenderedNudgeRef = useRef<Pt>({ x: 0, y: 0 })
+  // After every render the guide path already includes the current nudge: drop any mid-drag imperative shift.
+  useLayoutEffect(() => { document.querySelector('[data-arc-shift]')?.removeAttribute('transform') })
   const beginInteract = () => { if (!interactingRef.current) { interactingRef.current = true; setInteracting(true) } }
   const endInteract = () => { if (interactingRef.current) { interactingRef.current = false; setInteracting(false) } }
   // The design currently being edited (set on restore, and after a save) so
@@ -1718,7 +1725,7 @@ export default function DesignerCanvas({
     const recurveWithFont = (o: any, bounds: { left: number; top: number; right: number; bottom: number } | null) =>
       bakeCurvedArc(
         String(o._originalText || ''),
-        { curveAmount: Number(o._curveAmount) || 0, fontSize: Number(o._curveFontSize) || 36, fontFamily: fallback, fill: String(o._curveFill || '#000000'), bold: !!o._curveBold, italic: !!o._curveItalic, charSpacing: Number(o._curveCharSpacing) || 0, path: o._curvePath, uppercase: !!o._curveUppercase },
+        { curveAmount: Number(o._curveAmount) || 0, fontSize: Number(o._curveFontSize) || 36, fontFamily: fallback, fill: String(o._curveFill || '#000000'), bold: !!o._curveBold, italic: !!o._curveItalic, charSpacing: Number(o._curveCharSpacing) || 0, path: o._curvePath, nudge: nudgeOf(o), uppercase: !!o._curveUppercase },
         o.left, o.top, bounds, Number(o.angle) || 0,
       )
     const recurveInvalidFonts = async () => {
@@ -2303,8 +2310,18 @@ export default function DesignerCanvas({
         if (!obj) return
         beginInteract() // guides show while something is being placed
         const bounds = getLiveBounds()
-        if (!bounds) return
-        constrainObject(obj, bounds)
+        if (bounds) constrainObject(obj, bounds)
+        // Type-on-path text (Denise, 2026-12-02: "attached to the arch, but nudgeable"): the dotted guide rides
+        // along DURING the drag — shift its <g> (viewBox units) by (live nudge − the nudge React last rendered).
+        // No React render per mouse-move; the post-drag render bakes the new nudge into the path itself and the
+        // layout effect next to arcGuideRenderedNudgeRef clears this attribute.
+        if (obj._curvePath && obj._curveAnchor) {
+          const g = document.querySelector('[data-arc-shift]')
+          if (g) {
+            const n = curveNudge(obj.getCenterPoint(), obj._curveAnchor), r = arcGuideRenderedNudgeRef.current
+            g.setAttribute('transform', `translate(${n.x - r.x} ${n.y - r.y})`)
+          }
+        }
       })
 
       canvas.on('object:scaling', (e: any) => {
@@ -2633,7 +2650,7 @@ export default function DesignerCanvas({
     if (!canvas) return
     const active = canvas.getActiveObject() || _activeObj || lastActiveObjectRef.current || canvas.getObjects()[canvas.getObjects().length - 1]
     if (!active) return
-    if (active.lockMovementX && active.lockMovementY) return // pinned (type-on-path arc text): the arc owns its position
+    if (active.lockMovementX && active.lockMovementY) return // a fully movement-locked object has nothing to align
     const canvasEl = canvasRef.current
     const overlay = document.querySelector('[data-print-area]') as HTMLElement
     if (!overlay || !canvasEl) return
@@ -2655,6 +2672,7 @@ export default function DesignerCanvas({
     if (fn === 'bottom') active.set({ top: oB - h / 2, originY: 'center' })
     active.setCoords()
     canvas.renderAll()
+    if (active._curvePath) setArcGuideTick(t => t + 1) // the arc guide follows a type-on-path text's new nudge
   }
 
   // Garment image shown for a given zone + color. The managed mockup (product_template_mockups) wins for
@@ -2729,7 +2747,7 @@ export default function DesignerCanvas({
   // D2 re-fit path calls it per _isCurvedText object to re-curve onto the target garment.
   const bakeCurvedArc = async (
     rawText: string,
-    p: { curveAmount: number; fontSize: number; fontFamily: string; fill: string; bold: boolean; italic: boolean; charSpacing?: number; path?: { p0: Pt; control: Pt; p2: Pt }; uppercase?: boolean },
+    p: { curveAmount: number; fontSize: number; fontFamily: string; fill: string; bold: boolean; italic: boolean; charSpacing?: number; path?: { p0: Pt; control: Pt; p2: Pt }; uppercase?: boolean; nudge?: Pt },
     left: number, top: number,
     bounds: { left: number; top: number; right: number; bottom: number } | null,
     angle: number = 0, // carry the source object's rotation through the re-bake (E2 / D2 re-fit) — else a rotated curved text snaps back to horizontal
@@ -2745,13 +2763,18 @@ export default function DesignerCanvas({
     const img: any = await FabricImage.fromURL(dataUrl)
     // PATH model: the raster reports its crop origin in canvas px, so the image is placed EXACTLY where the
     // glyphs were rendered — every baseline on the arc, which is also the dotted guide (Denise, 2026-12-02:
-    // "make the text sit on the guide line"). The caller's left/top (a drop center for the degrees model) and
-    // any rotation are ignored: the arc owns placement. DEGREES model: centered at left/top as before.
+    // "make the text sit on the guide line"). That spot is stamped as _curveAnchor; the caller's left/top (a drop
+    // center for the degrees model) and any rotation are ignored. A re-bake passes the object's current NUDGE
+    // (center − anchor, see nudgeOf) so re-wording / recoloring keeps where the customer dragged it.
+    // DEGREES model: centered at left/top as before.
     const onPath = !!p.path
+    const anchor = onPath ? { x: offsetX + bmpW / (2 * D), y: offsetY + bmpH / (2 * D) } : null
+    const nudge = anchor && p.nudge ? p.nudge : { x: 0, y: 0 }
     img.set({
-      left: onPath ? offsetX + bmpW / (2 * D) : left, top: onPath ? offsetY + bmpH / (2 * D) : top,
+      left: anchor ? anchor.x + nudge.x : left, top: anchor ? anchor.y + nudge.y : top,
       originX: 'center', originY: 'center', scaleX: 1 / D, scaleY: 1 / D,
     })
+    if (anchor) img._curveAnchor = anchor
     img._curveDensity = D
     if (angle && !onPath) { img.set({ angle }); img.setCoords() }
     img._isCurvedText = true
@@ -2769,15 +2792,17 @@ export default function DesignerCanvas({
     // Stamp the drawn path (Z-hp) so re-bakes AND the cut file follow the SAME curve. Absent for the
     // degrees model — left unset so nothing changes for today's hat-back / degrees curved text.
     if (p.path) img._curvePath = p.path
-    // Keep the baked curved text inside the print area (Issue-2). Not for path text: it is pinned to the
-    // admin's arc, and a clamp would drag it off the line (the arc is drawn inside the box by the admin).
-    if (bounds && !onPath) {
-      // Fit-clamp in CANVAS units (bitmap px ÷ density), then express the clamp on top of the bake scale.
-      const maxScale = Math.min(
-        (bounds.right - bounds.left) / ((img.width || 1) / D),
-        (bounds.bottom - bounds.top) / ((img.height || 1) / D),
-      )
-      if (maxScale < 1) img.set({ scaleX: maxScale / D, scaleY: maxScale / D })
+    // Keep the baked curved text inside the print area (Issue-2). Path text keeps its locked size (no fit-clamp)
+    // but is still kept inside the box — the shift simply becomes part of its derived nudge, so the guide follows.
+    if (bounds) {
+      if (!onPath) {
+        // Fit-clamp in CANVAS units (bitmap px ÷ density), then express the clamp on top of the bake scale.
+        const maxScale = Math.min(
+          (bounds.right - bounds.left) / ((img.width || 1) / D),
+          (bounds.bottom - bounds.top) / ((img.height || 1) / D),
+        )
+        if (maxScale < 1) img.set({ scaleX: maxScale / D, scaleY: maxScale / D })
+      }
       constrainObject(img, bounds)
     }
     return img
@@ -2787,8 +2812,9 @@ export default function DesignerCanvas({
   // Text in an ARC ZONE (a zone whose active-method print area has a drawn arc or a non-zero degrees value —
   // see arcZonesRef) is ALWAYS a curved image on the template's arc; font + thread color stay the customer's.
   // Since 2026-12-02 every arc-zone text is TYPE-ON-PATH — the drawn arc, or a path computed from the degrees
-  // value (arcPathFor) — with its BASELINE on that path and PINNED there (no drag / nudge / align), so the
-  // letters and the dotted guide are one curve (Denise: "make the text sit on the guide line"). A zone WITHOUT an arc configured
+  // value (arcPathFor) — with its BASELINE on that path, so the letters and the dotted guide are one curve
+  // (Denise: "make the text sit on the guide line"). The customer may NUDGE it: the guide and the cut follow
+  // (nudge = image center − _curveAnchor, derived — see nudgeOf / arcGuideFor; "attached to the arch, but nudgeable"). A zone WITHOUT an arc configured
   // (e.g. a Print hat back) is a normal rectangular area: straight text, free size, box shown (2026-12-02).
   // POSITIVE = frown ∩ over the cap opening (verified on a real cap — the engine's "curve-up" is a frown).
   const HAT_BACK_DEFAULT_CURVE = 45 // safety fallback only: an arc zone always has degrees or a drawn path.
@@ -2836,9 +2862,22 @@ export default function DesignerCanvas({
     const pct = zoneBoxPct(zone)
     return pct ? degreesArcGuide(boxFromPct(pct), arcCurve(zone), 0.8) : null
   }
-  // The dotted guide IS the path the text is baked along. It is a DOM overlay on the stage (CanvasStage), never
-  // a canvas object, so no export / preview / cart image carries it.
-  const arcGuideFor = arcPathFor
+  // A type-on-path text's nudge: how far the customer dragged it off the spot where the bake sits ON the arc.
+  // Derived from the object (center − _curveAnchor), never stored, so a clamp or a re-bake can't leave it stale.
+  // Legacy objects without an anchor read as un-nudged.
+  const nudgeOf = (o: any): Pt => curveNudge(o?.getCenterPoint?.(), o?._curveAnchor)
+  // The dotted guide = the path the zone's text is baked along, shifted by that text's nudge, so the line travels
+  // with the letters (mid-drag it is shifted imperatively — see object:moving). It is a DOM overlay on the stage
+  // (CanvasStage), never a canvas object, so no export / preview / cart image carries it.
+  const arcGuideFor = (zone: string): { p0: Pt; control: Pt; p2: Pt } | null => {
+    const base = arcPathFor(zone)
+    if (!base) return null
+    const live = zone === shirtViewRef.current ? fabricCanvasRef.current : null
+    const o = live?.getObjects().find((x: any) => x._isCurvedText && x._curvePath) as any
+    const n = o ? nudgeOf(o) : { x: 0, y: 0 }
+    arcGuideRenderedNudgeRef.current = n
+    return shiftPath(base, n)
+  }
   // Lock an arc-zone curved image's SIZE + rotation (auto-fit owns those). #3: the text is locked to the arc, so
   // the bold default selection box misreads as "free-transform" — minimize it (no handles, faint dashed border)
   // so the dotted guide + the text are the visual story.
@@ -2846,11 +2885,9 @@ export default function DesignerCanvas({
     lockScalingX: true, lockScalingY: true, lockRotation: true, hasControls: false,
     borderColor: 'rgba(0,0,0,0.35)', borderDashArray: [3, 3], borderScaleFactor: 1,
   }
-  // A type-on-path text is PINNED to its arc as well (2026-12-02): no drag, no arrow-nudge, no Align — the arc
-  // IS its position, the cut follows the same geometry, and the shop fine-tunes placement on the real hat. Older
-  // degrees-model arc text (no _curvePath, saved before this) keeps the earlier nudge freedom: no line to pin to.
-  const PATH_PIN = { lockMovementX: true, lockMovementY: true, hoverCursor: 'default', moveCursor: 'default' }
-  const applyHatBackLock = (img: any) => { img.set(img._curvePath ? { ...HAT_BACK_LOCK, ...PATH_PIN } : HAT_BACK_LOCK); img.setCoords?.() }
+  // Movement stays FREE (Denise, 2026-12-02: "attached to the arch … but nudgeable"): the guide and the cut follow
+  // the nudge (nudgeOf), so the letters never leave their line even when the customer moves the line.
+  const applyHatBackLock = (img: any) => { img.set(HAT_BACK_LOCK); img.setCoords?.() }
 
   // Re-bake any CURVED text whose baked font isn't in `valid` to `fallback`, on the current canvas AND the
   // non-current front/back ref (with mid-bake view-change guards). Shared by BOTH method-convert directions:
@@ -2864,7 +2901,7 @@ export default function DesignerCanvas({
     const recurveWithFont = (o: any, bounds: { left: number; top: number; right: number; bottom: number } | null) =>
       bakeCurvedArc(
         String(o._originalText || ''),
-        { curveAmount: Number(o._curveAmount) || 0, fontSize: Number(o._curveFontSize) || 36, fontFamily: fallback, fill: String(o._curveFill || '#000000'), bold: !!o._curveBold, italic: !!o._curveItalic, charSpacing: Number(o._curveCharSpacing) || 0, path: o._curvePath, uppercase: !!o._curveUppercase },
+        { curveAmount: Number(o._curveAmount) || 0, fontSize: Number(o._curveFontSize) || 36, fontFamily: fallback, fill: String(o._curveFill || '#000000'), bold: !!o._curveBold, italic: !!o._curveItalic, charSpacing: Number(o._curveCharSpacing) || 0, path: o._curvePath, nudge: nudgeOf(o), uppercase: !!o._curveUppercase },
         o.left, o.top, bounds, Number(o.angle) || 0,
       )
     const view0 = shirtViewRef.current
@@ -2905,7 +2942,7 @@ export default function DesignerCanvas({
         const p = rebakeCurveParams(Number(obj._curveFontSize) || 36, Number(obj._curveAmount) || 0, scale)
         const rebaked = await bakeCurvedArc(
           String(obj._originalText || ''),
-          { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath, uppercase: !!obj._curveUppercase },
+          { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath, nudge: nudgeOf(obj), uppercase: !!obj._curveUppercase },
           obj.left, obj.top, targetLTRB, Number(obj.angle) || 0,
         )
         canvas.remove(obj); canvas.add(rebaked)
@@ -2937,7 +2974,7 @@ export default function DesignerCanvas({
         const p = rebakeCurveParams(Number(obj._curveFontSize) || 36, Number(obj._curveAmount) || 0, scale)
         const rebaked = await bakeCurvedArc(
           String(obj._originalText || ''),
-          { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath, uppercase: !!obj._curveUppercase },
+          { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath, nudge: nudgeOf(obj), uppercase: !!obj._curveUppercase },
           obj.left, obj.top, backLTRB, Number(obj.angle) || 0,
         )
         out.push(rebaked)
@@ -2973,7 +3010,7 @@ export default function DesignerCanvas({
     const myToken = ++curveTokenRef.current
     const rebaked = await bakeCurvedArc(
       String(obj._originalText || ''),
-      { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath },
+      { curveAmount: p.curveAmount, fontSize: p.curveFontSize, fontFamily: String(obj._curveFontFamily || 'Impact'), fill: String(obj._curveFill || '#000000'), bold: !!obj._curveBold, italic: !!obj._curveItalic, charSpacing: Number(obj._curveCharSpacing) || 0, path: obj._curvePath, nudge: nudgeOf(obj) },
       obj.left, obj.top, getPrintAreaBounds(),
     )
     if (myToken !== curveTokenRef.current) return // superseded by a newer bake (rapid resize/slider)
@@ -3062,7 +3099,7 @@ export default function DesignerCanvas({
       // inside bakeCurvedArc is the exact pixel code that used to live here).
       const img = await bakeCurvedArc(
         rawText,
-        { curveAmount: cAmount, fontSize: (active as any)._curvePath ? HAT_ARC_FONT_PX : cSize, fontFamily: cFont, fill: cFill, bold: cBold, italic: cItalic, charSpacing: letterSpacing * 10, path: (active as any)._curvePath, uppercase: isUppercase },
+        { curveAmount: cAmount, fontSize: (active as any)._curvePath ? HAT_ARC_FONT_PX : cSize, fontFamily: cFont, fill: cFill, bold: cBold, italic: cItalic, charSpacing: letterSpacing * 10, path: (active as any)._curvePath, nudge: nudgeOf(active), uppercase: isUppercase },
         spawnX, spawnY, getPrintAreaBounds(),
       )
       if (myToken !== curveTokenRef.current) return  // superseded while baking/decoding
@@ -3854,7 +3891,7 @@ export default function DesignerCanvas({
         cx, cy, bounds,
       )
       if (!img) return
-      applyHatBackLock(img) // path text: placed ON the arc by bakeCurvedArc and pinned there; degrees fallback: centered, nudgeable
+      applyHatBackLock(img) // size/rotation locked; placed ON the arc by bakeCurvedArc (path) or centered (degrees fallback); nudgeable
       // Hat-back is SINGLE-TEXT (v1): clear any existing text in this zone so a fresh spawn REPLACES it
       // instead of stacking a second curved image.
       canvas.getObjects().filter((o: any) => o !== img && (o._isCurvedText || o.type === 'i-text' || o.type === 'textbox')).forEach((o: any) => canvas.remove(o))
@@ -5104,7 +5141,7 @@ export default function DesignerCanvas({
       // (an ActiveSelection wrapper has no _nnRole, so the bare check would miss it).
       const members = active.getObjects?.() ?? [active]
       if (members.some((o: any) => o[NN_ROLE_PROP])) return
-      if (members.some((o: any) => o.lockMovementX && o.lockMovementY)) return // pinned type-on-path arc text
+      if (members.some((o: any) => o.lockMovementX && o.lockMovementY)) return // a fully movement-locked object
       const step = e.shiftKey ? 10 : 1
       let dx = 0, dy = 0
       if (e.key === 'ArrowLeft') dx = -step
@@ -5118,6 +5155,7 @@ export default function DesignerCanvas({
       if (bounds) constrainObject(active, bounds) // re-clamp to the print area, like drag does
       active.setCoords()
       canvas.requestRenderAll()
+      if (members.some((o: any) => o._curvePath)) setArcGuideTick(t => t + 1) // the arc guide follows the nudge
       markDirty()
     }
     window.addEventListener('keydown', onKeyDown)

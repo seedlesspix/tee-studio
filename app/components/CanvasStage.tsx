@@ -148,10 +148,12 @@ export default function CanvasStage({
           {(() => {
             const d = `M ${arcGuide.p0.x} ${arcGuide.p0.y} Q ${arcGuide.control.x} ${arcGuide.control.y} ${arcGuide.p2.x} ${arcGuide.p2.y}`
             return (
-              <>
+              /* data-arc-shift: the designer translates this group imperatively while a type-on-path text is being
+                 dragged (viewBox units), so the guide rides with the letters between React renders. */
+              <g data-arc-shift>
                 <path d={d} fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth={4} strokeLinecap="round" />
                 <path d={d} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={1.75} strokeDasharray="5 6" strokeLinecap="round" />
-              </>
+              </g>
             )
           })()}
         </svg>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { degreesArcGuide, GUIDE_MAX_DEG } from '../app/lib/curvePath'
+import { degreesArcGuide, GUIDE_MAX_DEG, curveNudge, shiftPath } from '../app/lib/curvePath'
 import { shouldShowArcGuide } from '../app/lib/toolVisibility'
 
 const box = { left: 100, top: 200, width: 400, height: 200 }
@@ -40,6 +40,24 @@ describe('degreesArcGuide — the computed path of a degrees-only arc zone (the 
   it('clamps absurd degrees to the guide maximum (a quadratic cannot trace a circle)', () => {
     const a = degreesArcGuide(box, GUIDE_MAX_DEG)!, b = degreesArcGuide(box, 360)!
     expect(b.p0).toEqual(a.p0); expect(b.p2).toEqual(a.p2); expect(b.control).toEqual(a.control)
+  })
+})
+
+describe('curveNudge / shiftPath — a nudged type-on-path text carries its guide along', () => {
+  it('nudge = current center − the anchor the bake sat on; legacy objects (no anchor) read as un-nudged', () => {
+    expect(curveNudge({ x: 310, y: 420 }, { x: 300, y: 400 })).toEqual({ x: 10, y: 20 })
+    expect(curveNudge({ x: 310, y: 420 }, null)).toEqual({ x: 0, y: 0 })
+    expect(curveNudge(undefined, { x: 300, y: 400 })).toEqual({ x: 0, y: 0 })
+    expect(curveNudge({ x: NaN, y: 1 }, { x: 0, y: 0 })).toEqual({ x: 0, y: 0 })
+  })
+  it('shifts every control point by the nudge and returns the same path for a zero nudge', () => {
+    const g = degreesArcGuide(box, 45)!
+    const s = shiftPath(g, { x: 10, y: -20 })
+    expect(s.p0).toEqual({ x: g.p0.x + 10, y: g.p0.y - 20 })
+    expect(s.control).toEqual({ x: g.control.x + 10, y: g.control.y - 20 })
+    expect(s.p2).toEqual({ x: g.p2.x + 10, y: g.p2.y - 20 })
+    expect(quadAt(s, 0.5).y).toBeCloseTo(quadAt(g, 0.5).y - 20, 9) // the whole curve moves rigidly
+    expect(shiftPath(g, { x: 0, y: 0 })).toBe(g)
   })
 })
 

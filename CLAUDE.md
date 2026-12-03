@@ -600,14 +600,23 @@ trusting a read, ask "what does this surface refuse to show me?"
   still agree (guarded: `tests/curve-path-render.test.ts` decodes the bake and checks the letter bottoms land on
   the path within 1 px, and the cut's path-mode outline bottoms land on the same line); (3) **degrees-only arc
   zones are type-on-path too**: `arcPathFor` = the drawn arc, else `degreesArcGuide(box, degrees)` — the SAME
-  quadratic is the guide and the bake path (the fitted-guide code + `arcGuideTick` are gone); (4) path text is
-  **PINNED** (`PATH_PIN`: lockMovementX/Y via `applyHatBackLock`, also re-applied on restore; `alignObject` and
-  the arrow-key nudge skip fully movement-locked objects). Legacy degrees-model arc text (no `_curvePath`)
-  keeps the old nudge freedom. Designs saved BEFORE this keep their old position until any edit re-bakes them
-  onto the line (test data only; 0 paid orders). Verified headless (scratchpad `arc-baseline.mjs`, pixel scan of
+  quadratic is the guide and the bake path (the fitted-guide code + `arcGuideTick` are gone); (4) the text is
+  **NUDGEABLE and the guide RIDES WITH IT** (Denise, same night: "attached to the arch, but nudgeable" — a pin
+  shipped for an hour and was lifted): `_curveAnchor` (persisted) = the image center where the bake sits ON the
+  path; the nudge = center − anchor is DERIVED, never stored (`curveNudge` in `curvePath.ts`), so a print-box clamp
+  or a re-bake cannot leave it stale; the guide = `shiftPath(path, nudge)` (`arcGuideFor`); every re-bake passes
+  `nudge: nudgeOf(obj)` so re-wording / recoloring keeps the offset; mid-drag, `object:moving` translates the
+  guide's `<g data-arc-shift>` imperatively by (live − last-rendered nudge) and a `useLayoutEffect` clears that
+  attribute after each render (the rendered path then carries the nudge itself); arrow keys and Align bump
+  `arcGuideTick`. The cut engine anchors glyphs to the image center, so it follows a nudge with no change.
+  Designs saved BEFORE this keep their old position until any edit re-bakes them onto the line (test data only;
+  0 paid orders). Verified headless (scratchpad `arc-baseline.mjs`, pixel scan of
   the Fabric canvas under the guide's peak): Snapback print back stem bottoms at 399 vs peak 397.8; Dad Hat
-  embroidery back 437 vs 433.8 (the embroidery look's shadow extends ~3 px below the glyph); mouse drag + arrow
-  keys move it 0.0 px on both; no page errors.
+  embroidery back 437 vs 433.8 (the embroidery look's shadow extends ~3 px below the glyph). Nudge check
+  (`arc-nudge.mjs`, both hats): mid-drag the guide's peak moves exactly with the text (Δ 40,25 = 40,25), after
+  release the rendered path carries the nudge with no leftover transform (Δ 60,40 = 60,40), the letters still
+  stand on the moved line, arrow keys move text + guide together (1,10 = 1,10), and re-wording keeps the nudge
+  (61,50 → 61,50); no page errors.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

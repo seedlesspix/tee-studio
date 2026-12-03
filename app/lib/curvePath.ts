@@ -103,6 +103,21 @@ export function pathTextLayout(p0: Pt, control: Pt, p2: Pt, glyphWidths: number[
   return { glyphs, scale, pathLength }
 }
 
+// A NUDGED type-on-path text (2026-12-02, Denise: "attached to the arch … but nudgeable"): the image is baked ON
+// the path (its center = `_curveAnchor`) and the customer may then drag it. The nudge is DERIVED — current center
+// minus the anchor — never stored, so a print-box clamp or a re-bake can never leave it stale. The dotted guide is
+// the path shifted by the same nudge, and the cut engine anchors glyphs to the image center, so letters, guide and
+// cut all move together. Missing / non-finite inputs (legacy objects without an anchor) read as un-nudged.
+export function curveNudge(center: Pt | null | undefined, anchor: Pt | null | undefined): Pt {
+  const ok = (p: Pt | null | undefined): p is Pt => !!p && Number.isFinite(p.x) && Number.isFinite(p.y)
+  return ok(center) && ok(anchor) ? { x: center.x - anchor.x, y: center.y - anchor.y } : { x: 0, y: 0 }
+}
+export function shiftPath<T extends { p0: Pt; control: Pt; p2: Pt }>(path: T, by: Pt): T {
+  if (!by.x && !by.y) return path
+  const mv = (p: Pt): Pt => ({ x: p.x + by.x, y: p.y + by.y })
+  return { ...path, p0: mv(path.p0), control: mv(path.control), p2: mv(path.p2) }
+}
+
 // The PATH for a degrees-only configuration (no drawn arc): used BOTH as the dotted guide the designer shows
 // while the customer works with text AND as the type-on-path the text is baked along (2026-12-02, Denise: "make
 // the text sit on the guide line") — one quadratic for both, so they cannot disagree. Centered in the print box,
