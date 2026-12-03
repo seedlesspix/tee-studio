@@ -1716,6 +1716,20 @@ discovery conversation. Full context in the `project_embroidery` memory.
 
 ## Deployment Notes
 
+- **Launch wipe (2026-12-02, Denise: "starting fresh for launch — nothing real exists yet").** Every test order
+  and design was deleted after a grounded, approved proposal: **50 `design_orders` rows** (44 draft + 6 In Cart; 0 paid,
+  0 cancelled, Jul 15 → Dec 3), their **31 `saved_designs`** (the only FK, `ON DELETE CASCADE`; all unnamed), **all 76
+  files in `design-exports`** (24 order-folder PNG/SVG + 52 `saved/` thumbnails, 24.8 MB — incl. the 21 orphans left on
+  12-01), the **11 legacy files in the never-referenced `customer-uploads` bucket** (31.4 MB), and the **6 ephemeral
+  "Custom Design" Shopify products** (one per In Cart row, all under the 14-day retention so the cron would not have
+  touched them). Order: Shopify products → storage → rows, each step count-guarded and the rows' status re-checked at
+  delete time (`DELETE … WHERE status IN ('draft','cart_created') AND shopify_order_id IS NULL`; scratchpad scripts
+  `wipe-shopify-products.mjs` / `wipe-storage.mjs`, may be cleared). **KEPT on purpose:** the My Uploads library
+  (`customer_uploads`, 67 rows, 37 owners) and its Cloudinary assets (269 / 459 MB, mirrored in B2), admins (4
+  `profiles`), templates / mockups / art / fonts / colors / pricing / language strings, and the theme's
+  `pet_photo_uploads`. Shopify test ORDERS are invisible to the app — Denise archives them in Shopify admin. B2 keeps the
+  deleted storage files under `deleted/<date>/` for 30 days; 76 and 11 files are under the backup tripwire's 100-file
+  floor, so the nightly run needs no "allow mass change". Retention / stale-carts / drafts crons start from zero.
 - **Storage backup (2026-10-29): every Supabase Storage bucket → Backblaze B2, nightly, from GitHub
   Actions.** `.github/workflows/storage-backup.yml` (03:30 Chicago + Run workflow) → `scripts/storage-backup.sh`
   (pinned rclone; the bucket list comes from Supabase's S3 root, so new buckets are covered automatically and an
