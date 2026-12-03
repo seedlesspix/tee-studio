@@ -28,7 +28,14 @@ export interface CurveParams {
   path?: { p0: Pt; control: Pt; p2: Pt }
 }
 
-export interface CurvedArcResult { dataUrl: string; width: number; height: number; density: number }
+export interface CurvedArcResult {
+  dataUrl: string; width: number; height: number; density: number
+  // Where the cropped bitmap's top-left sits in the PLACEMENT space, in canvas units (the path's own
+  // coordinates for the path model; the arc-centered frame for the degrees model). Put the image's top-left at
+  // (offsetX, offsetY) at scale 1/density and every glyph lands exactly where the geometry placed it — for a
+  // type-on-path text, baselines ON the drawn arc (2026-12-02).
+  offsetX: number; offsetY: number
+}
 
 // Bake DENSITY (2026-10-23): the arc is baked to a bitmap and displayed through a Fabric image. At density 1
 // the bitmap has one pixel per canvas unit, so on a Retina screen (two device pixels per unit) every baked
@@ -84,9 +91,10 @@ export function renderCurvedArc(rawText: string, p: CurveParams, makeCanvas: Can
   const chars = rawText.split('')
   const charWidths = chars.map((ch) => tmpCtx.measureText(ch).width)
 
-  // Per-glyph placement (glyph CENTER + rotation) in local px, the glyphs IN RENDER ORDER, and the
-  // effective font size. Both models feed ONE render loop below (place glyph centered at (cx,cy), rotate
-  // by angle) — so preview and cut share the exact same geometry contract.
+  // Per-glyph placement (anchor point + rotation) in local px, the glyphs IN RENDER ORDER, and the
+  // effective font size. Both models feed ONE render loop below (translate to (cx,cy), rotate by angle, draw
+  // the glyph horizontally centered) — so preview and cut share the exact same geometry contract. The anchor
+  // is the em-middle for the degrees model and the BASELINE for the path model (see textBaseline below).
   let placements: { cx: number; cy: number; angle: number }[]
   let orderedChars: string[]
   let effFontSize: number
@@ -135,7 +143,11 @@ export function renderCurvedArc(rawText: string, p: CurveParams, makeCanvas: Can
   ctx.font = renderFont
   ctx.fillStyle = cFill
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
+  // PATH model: the letters STAND ON the drawn arc (alphabetic baseline at the path point) — that arc is the
+  // dotted guide the customer sees, so text and guide ride together (Denise, 2026-12-02). The cut engine
+  // pivots path glyphs at the baseline too (cutFileEngine.curvedTextToCutPath). DEGREES model: unchanged
+  // (em-middle on the circle), so every existing slider-curved design re-bakes identically.
+  ctx.textBaseline = path ? 'alphabetic' : 'middle'
 
   orderedChars.forEach((ch, idx) => {
     const pl = placements[idx]
@@ -167,5 +179,5 @@ export function renderCurvedArc(rawText: string, p: CurveParams, makeCanvas: Can
   const crop = makeCanvas(cw, ch)
   const cropCtx = crop.getContext('2d')!
   cropCtx.drawImage(off, minX, minY, cw, ch, 0, 0, cw, ch)
-  return { dataUrl: crop.toDataURL('image/png'), width: crop.width, height: crop.height, density: D }
+  return { dataUrl: crop.toDataURL('image/png'), width: crop.width, height: crop.height, density: D, offsetX: minX / D - originX, offsetY: minY / D - originY }
 }

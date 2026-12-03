@@ -201,8 +201,8 @@ export function curvedTextToCutPath(
   const widths = glyphs.map(g => (g.advanceWidth ?? 0) * scale)
   const seq = glyphs.map((g, i) => ({ g, w: widths[i] }))
 
-  // Place each glyph OUTLINE (center = advance-middle × em-middle) at its arc/path point, rotated by its
-  // tangent. glyphArcAffine is shared by both models; only the per-glyph point + angle + font scale differ.
+  // Place each glyph OUTLINE at its arc/path point, rotated by its tangent — pivot = advance-middle × em-middle
+  // for the degrees model, advance-middle × BASELINE for the path model (the raster's textBaseline per model). glyphArcAffine is shared by both models; only the per-glyph point + angle + font scale differ.
   const arcCmds: Cmd[][] = []
   if (curve.path) {
     // PATH model — the SAME pathTextLayout the raster uses (natural order, auto-shrink to fit), so the cut
@@ -210,13 +210,14 @@ export function curvedTextToCutPath(
     const { p0, control, p2 } = curve.path
     const { glyphs: place, scale: fit } = pathTextLayout(p0, control, p2, seq.map(s => s.w), spacingPx)
     const effS = S * fit
-    const midPx = ((font.ascender + font.descender) / 2) * scale * fit
+    // BASELINE pivot (ty = 0): the raster draws path glyphs with textBaseline 'alphabetic', so the letters stand
+    // ON the drawn arc (2026-12-02); the cut mirrors that exactly. (The degrees model keeps its em-middle pivot.)
     seq.forEach(({ g, w }, i) => {
       const pl = place[i]
       if (!pl) return
       let cmds = (g.getPath(0, 0, effS).commands as unknown) as Cmd[]
       if (curve.italic) cmds = transformCmds(cmds, shearItalic(0))
-      arcCmds.push(transformCmds(cmds, glyphArcAffine(pl.angle, w * fit, midPx, pl.x, pl.y)))
+      arcCmds.push(transformCmds(cmds, glyphArcAffine(pl.angle, w * fit, 0, pl.x, pl.y)))
     })
   } else {
     // DEGREES model (unchanged) — magnitude = subtended degrees, sign = up/down (curve-down reverses order).

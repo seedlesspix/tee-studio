@@ -188,7 +188,11 @@ zone disappears in embroidery mode automatically.
 
 **Hat backs:** a hat-back area is curved ONLY if you configure an arc on it
 (draw the arc on the mockup, or enter a degrees value). With an arc, text
-auto-curves along it at a fixed letter height and is locked to the curve.
+auto-curves along it at a fixed letter height: the letters STAND ON the arc
+line (the dotted guide is their baseline) and the text is pinned there — it
+can't be dragged off the arc; you fine-tune placement on the real hat. A
+degrees-only arc gets a computed curve, centered in the box, that works the
+same way.
 Leave both blank and the area behaves like any other print box: straight text,
 free size, dashed box shown. Which tools appear comes from the METHOD, not the
 zone: Upload is hidden in embroidery; Art is hidden while no art is tagged for

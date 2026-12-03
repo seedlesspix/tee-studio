@@ -1493,9 +1493,6 @@ export default function DesignerCanvas({
   // Is the caret in the text box? (The desktop panel and the mobile band mount the same ref.) With a selected
   // text, this drives the arc guide: shown while the customer works with text, gone when nothing is selected.
   const [textBoxFocused, setTextBoxFocused] = useState(false)
-  // Bumped after every curve re-bake: the swap mutes the selection event (curveBakingRef), so without this the
-  // guide fitted to the placed text would render one bake behind the words.
-  const [, setArcGuideTick] = useState(0)
   useEffect(() => {
     const sync = () => setTextBoxFocused(!!textInputRef.current && document.activeElement === textInputRef.current)
     const onOut = () => { setTimeout(sync, 0) } // activeElement is <body> during focusout; read it after the move
@@ -2636,6 +2633,7 @@ export default function DesignerCanvas({
     if (!canvas) return
     const active = canvas.getActiveObject() || _activeObj || lastActiveObjectRef.current || canvas.getObjects()[canvas.getObjects().length - 1]
     if (!active) return
+    if (active.lockMovementX && active.lockMovementY) return // pinned (type-on-path arc text): the arc owns its position
     const canvasEl = canvasRef.current
     const overlay = document.querySelector('[data-print-area]') as HTMLElement
     if (!overlay || !canvasEl) return
@@ -2742,12 +2740,20 @@ export default function DesignerCanvas({
     // same as a 1× bake. _curveDensity rides with the object so the resize re-bake + the cut engine can
     // tell "customer size" from "bake scale".
     const D = CURVE_BAKE_DENSITY
-    const { dataUrl } = renderCurvedArc(p.uppercase ? rawText.toUpperCase() : rawText, p, undefined, D) // p.path (Z-hp) → glyphs follow the drawn path; else the degrees arc
+    const { dataUrl, width: bmpW, height: bmpH, offsetX, offsetY } = renderCurvedArc(p.uppercase ? rawText.toUpperCase() : rawText, p, undefined, D) // p.path (Z-hp) → glyphs follow the drawn path; else the degrees arc
     const { FabricImage } = await import('fabric')
     const img: any = await FabricImage.fromURL(dataUrl)
-    img.set({ left, top, originX: 'center', originY: 'center', scaleX: 1 / D, scaleY: 1 / D })
+    // PATH model: the raster reports its crop origin in canvas px, so the image is placed EXACTLY where the
+    // glyphs were rendered — every baseline on the arc, which is also the dotted guide (Denise, 2026-12-02:
+    // "make the text sit on the guide line"). The caller's left/top (a drop center for the degrees model) and
+    // any rotation are ignored: the arc owns placement. DEGREES model: centered at left/top as before.
+    const onPath = !!p.path
+    img.set({
+      left: onPath ? offsetX + bmpW / (2 * D) : left, top: onPath ? offsetY + bmpH / (2 * D) : top,
+      originX: 'center', originY: 'center', scaleX: 1 / D, scaleY: 1 / D,
+    })
     img._curveDensity = D
-    if (angle) { img.set({ angle }); img.setCoords() }
+    if (angle && !onPath) { img.set({ angle }); img.setCoords() }
     img._isCurvedText = true
     img._originalText = rawText
     // Stamp the exact params this was baked with, so selecting the curved text reflects them and
@@ -2763,8 +2769,9 @@ export default function DesignerCanvas({
     // Stamp the drawn path (Z-hp) so re-bakes AND the cut file follow the SAME curve. Absent for the
     // degrees model — left unset so nothing changes for today's hat-back / degrees curved text.
     if (p.path) img._curvePath = p.path
-    // Keep the baked curved text inside the print area (Issue-2).
-    if (bounds) {
+    // Keep the baked curved text inside the print area (Issue-2). Not for path text: it is pinned to the
+    // admin's arc, and a clamp would drag it off the line (the arc is drawn inside the box by the admin).
+    if (bounds && !onPath) {
       // Fit-clamp in CANVAS units (bitmap px ÷ density), then express the clamp on top of the bake scale.
       const maxScale = Math.min(
         (bounds.right - bounds.left) / ((img.width || 1) / D),
@@ -2778,8 +2785,10 @@ export default function DesignerCanvas({
 
   // ── Arc zones (was "Hat-Back Auto-Curve", Z-hat-2) ──────────────────────────────────────────────
   // Text in an ARC ZONE (a zone whose active-method print area has a drawn arc or a non-zero degrees value —
-  // see arcZonesRef) is ALWAYS a curved image at the template's arc, centered + size/rotation-locked in the
-  // box (like the N&N jersey stack); font + thread color stay the customer's. A zone WITHOUT an arc configured
+  // see arcZonesRef) is ALWAYS a curved image on the template's arc; font + thread color stay the customer's.
+  // Since 2026-12-02 every arc-zone text is TYPE-ON-PATH — the drawn arc, or a path computed from the degrees
+  // value (arcPathFor) — with its BASELINE on that path and PINNED there (no drag / nudge / align), so the
+  // letters and the dotted guide are one curve (Denise: "make the text sit on the guide line"). A zone WITHOUT an arc configured
   // (e.g. a Print hat back) is a normal rectangular area: straight text, free size, box shown (2026-12-02).
   // POSITIVE = frown ∩ over the cap opening (verified on a real cap — the engine's "curve-up" is a frown).
   const HAT_BACK_DEFAULT_CURVE = 45 // safety fallback only: an arc zone always has degrees or a drawn path.
@@ -2815,46 +2824,33 @@ export default function DesignerCanvas({
   // The zone's print box (%): front/back from the pair ref, every other zone from the extra map.
   const zoneBoxPct = (zone: string): PrintAreaPct | null | undefined =>
     zone === 'front' ? printAreaDataRef.current?.front : zone === 'back' ? printAreaDataRef.current?.back : extraZonePrintAreaRef.current[zone]
-  // The dotted guide for an arc zone: the drawn arc when there is one, else a COMPUTED arc for a degrees-only
-  // configuration (so there is always something to show — Denise, 2026-12-02). Null off arc zones. It is a DOM
-  // overlay on the stage (CanvasStage), never a canvas object, so no export / preview / cart image carries it.
-  const arcGuideFor = (zone: string): { p0: Pt; control: Pt; p2: Pt } | null => {
+  // The PATH an arc zone's text follows: the admin-drawn arc, else a quadratic computed from the degrees value
+  // (centered in the box, ~80% of its width — degreesArcGuide). Degrees-only zones used to bake on the circular
+  // degrees model with a separately fitted guide; now BOTH kinds are type-on-path, so the dotted guide and the
+  // letters' baseline are the same curve by construction (Denise, 2026-12-02). Null off arc zones, or before the
+  // box is known (the degrees model stays the spawn fallback for that instant).
+  const arcPathFor = (zone: string = shirtViewRef.current): { p0: Pt; control: Pt; p2: Pt } | null => {
     if (!arcZonesRef.current.has(zone)) return null
     const drawn = arcPath(zone)
     if (drawn) return drawn
     const pct = zoneBoxPct(zone)
-    if (!pct) return null
-    // Fit the guide to the curved text already on the zone (its rendered width + center) so the dotted line
-    // traces what the customer typed; with nothing typed yet it assumes ~80% of the box. Live canvas = the
-    // current zone only (other zones' objects are swapped out into refs).
-    const live = zone === shirtViewRef.current ? fabricCanvasRef.current : null
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const curved = live?.getObjects().find((o: any) => o._isCurvedText && !o._curvePath) as any
-    const fit = curved ? (() => { const c = curved.getCenterPoint(); return { chord: curved.getScaledWidth(), cx: c.x, cy: c.y } })() : null
-    return degreesArcGuide(boxFromPct(pct), arcCurve(zone), 0.8, fit)
+    return pct ? degreesArcGuide(boxFromPct(pct), arcCurve(zone), 0.8) : null
   }
-  // Drop point for a baked path-text: the drawn arc's bbox center in canvas-px (glyphs sit centered on the
-  // path, so this lands the text where the admin drew it). Sampled from the quadratic.
-  const arcPlacementCenter = (path: { p0: Pt; control: Pt; p2: Pt }): { x: number; y: number } => {
-    const at = (t: number): Pt => {
-      const u = 1 - t
-      return { x: u * u * path.p0.x + 2 * u * t * path.control.x + t * t * path.p2.x, y: u * u * path.p0.y + 2 * u * t * path.control.y + t * t * path.p2.y }
-    }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-    for (let i = 0; i <= 24; i++) { const p = at(i / 24); if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y }
-    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
-  }
-  // Lock a hat-back curved image's SIZE + rotation (auto-fit owns those), but LEAVE MOVEMENT FREE — cap
-  // shapes + text lengths vary, so the customer nudges placement. The arc + fit + single-line stay locked.
-  // No re-centering: the initial spawn centers via bakeCurvedArc; every re-bake keeps the current position.
-  // #3: the text is LOCKED to the arc (no resize/rotate), so the bold default selection box misreads as
-  // "free-transform." Minimize it — no handles, and a faint dashed border — so the dotted arc guide + the
-  // text itself are the visual story. Movement is still allowed (customers nudge placement).
+  // The dotted guide IS the path the text is baked along. It is a DOM overlay on the stage (CanvasStage), never
+  // a canvas object, so no export / preview / cart image carries it.
+  const arcGuideFor = arcPathFor
+  // Lock an arc-zone curved image's SIZE + rotation (auto-fit owns those). #3: the text is locked to the arc, so
+  // the bold default selection box misreads as "free-transform" — minimize it (no handles, faint dashed border)
+  // so the dotted guide + the text are the visual story.
   const HAT_BACK_LOCK = {
     lockScalingX: true, lockScalingY: true, lockRotation: true, hasControls: false,
     borderColor: 'rgba(0,0,0,0.35)', borderDashArray: [3, 3], borderScaleFactor: 1,
   }
-  const applyHatBackLock = (img: any) => { img.set(HAT_BACK_LOCK); img.setCoords?.() }
+  // A type-on-path text is PINNED to its arc as well (2026-12-02): no drag, no arrow-nudge, no Align — the arc
+  // IS its position, the cut follows the same geometry, and the shop fine-tunes placement on the real hat. Older
+  // degrees-model arc text (no _curvePath, saved before this) keeps the earlier nudge freedom: no line to pin to.
+  const PATH_PIN = { lockMovementX: true, lockMovementY: true, hoverCursor: 'default', moveCursor: 'default' }
+  const applyHatBackLock = (img: any) => { img.set(img._curvePath ? { ...HAT_BACK_LOCK, ...PATH_PIN } : HAT_BACK_LOCK); img.setCoords?.() }
 
   // Re-bake any CURVED text whose baked font isn't in `valid` to `fallback`, on the current canvas AND the
   // non-current front/back ref (with mid-bake view-change guards). Shared by BOTH method-convert directions:
@@ -3039,12 +3035,11 @@ export default function DesignerCanvas({
         _activeObj = next
         canvas.renderAll()
         void refreshEmbLookRef.current() // re-apply the embroidery look to the swapped-in curved image / IText
-        setArcGuideTick(t => t + 1) // the arc guide re-fits to the re-baked text (degrees-only arc zones)
       }
 
       // curve === 0 → back to an editable IText. A type-on-path text (Z-hp) is NOT straightened by the
       // degrees slider — its curvature is the drawn path, so it stays curved and re-bakes along that path
-      // below. (Dormant today: no object carries _curvePath until the designer read layer lands.)
+      // below. (Every arc-zone text carries one since 2026-12-02: drawn, or computed from the degrees value.)
       if (cAmount === 0 && !(active as any)._curvePath) {
         if (!(active as any)._isCurvedText) return  // already plain — nothing to do
         const { IText } = await import('fabric')
@@ -3637,7 +3632,7 @@ export default function DesignerCanvas({
     const canvas = fabricCanvasRef.current
     if (!canvas) return
     let touched = false
-    canvas.getObjects().forEach((o: any) => { if (o._isCurvedText) { o.set(HAT_BACK_LOCK); touched = true } })
+    canvas.getObjects().forEach((o: any) => { if (o._isCurvedText) { applyHatBackLock(o); touched = true } }) // re-pins path text too
     if (touched) canvas.renderAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shirtView, arcZones])
@@ -3847,20 +3842,19 @@ export default function DesignerCanvas({
     // Hat-back (Z-hat-2): text is ALWAYS a curved image at the template arc, centered + locked in the box
     // — never a straight IText. The stamped _curveAmount makes re-select + re-word self-consistent after.
     if (isArcZone()) {
-      // Z-hp-5: if the template has a DRAWN arc, the text follows it (placed at the arc's center); else the
-      // degrees model at the box center. arcCurve() is the fallback; a path supersedes it (curveAmount
-      // is ignored by the renderer when a path is present).
-      const arc = arcPath()
-      const center = arc ? arcPlacementCenter(arc) : null
-      const cx = center ? center.x : (bounds ? (bounds.left + bounds.right) / 2 : 280)
-      const cy = center ? center.y : (bounds ? (bounds.top + bounds.bottom) / 2 : 378)
+      // Type-on-path: the drawn arc, or the path computed from the degrees value (arcPathFor) — bakeCurvedArc
+      // places the image ON that path itself. The box center below is only the drop point for the degrees-model
+      // fallback (no box known yet); curveAmount is ignored by the renderer when a path is present.
+      const arc = arcPathFor()
+      const cx = bounds ? (bounds.left + bounds.right) / 2 : 280
+      const cy = bounds ? (bounds.top + bounds.bottom) / 2 : 378
       const img = await bakeCurvedArc(
         pendingTextRef.current.replace(/\n/g, ' '),
         { curveAmount: arc ? 0 : arcCurve(), fontSize: arc ? HAT_ARC_FONT_PX : fontSize, fontFamily: selectedFont, fill: textColor, bold: isBold, italic: isItalic, charSpacing: letterSpacing * 10, path: arc ?? undefined, uppercase: isUppercase },
         cx, cy, bounds,
       )
       if (!img) return
-      applyHatBackLock(img) // bakeCurvedArc already centered it at cx,cy; just lock size/rotation (movable)
+      applyHatBackLock(img) // path text: placed ON the arc by bakeCurvedArc and pinned there; degrees fallback: centered, nudgeable
       // Hat-back is SINGLE-TEXT (v1): clear any existing text in this zone so a fresh spawn REPLACES it
       // instead of stacking a second curved image.
       canvas.getObjects().filter((o: any) => o !== img && (o._isCurvedText || o.type === 'i-text' || o.type === 'textbox')).forEach((o: any) => canvas.remove(o))
@@ -5110,6 +5104,7 @@ export default function DesignerCanvas({
       // (an ActiveSelection wrapper has no _nnRole, so the bare check would miss it).
       const members = active.getObjects?.() ?? [active]
       if (members.some((o: any) => o[NN_ROLE_PROP])) return
+      if (members.some((o: any) => o.lockMovementX && o.lockMovementY)) return // pinned type-on-path arc text
       const step = e.shiftKey ? 10 : 1
       let dx = 0, dy = 0
       if (e.key === 'ArrowLeft') dx = -step

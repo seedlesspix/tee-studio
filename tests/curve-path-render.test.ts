@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { createCanvas } from 'canvas'
+import { createCanvas, loadImage } from 'canvas'
 import * as opentype from 'opentype.js'
 import { readFileSync } from 'fs'
 import path from 'path'
-import { renderCurvedArc, type CanvasFactory, type CurveParams } from '../app/lib/curvedArc'
+import { renderCurvedArc, type CanvasFactory, type CurveParams, type CurvedArcResult } from '../app/lib/curvedArc'
 import { curvedTextToCutPath } from '../app/lib/server/cutFileEngine'
 import { bezierControlFromPeak } from '../app/lib/curvePath'
 
@@ -66,5 +66,60 @@ describe('type-on-path — cut engine', () => {
     const a = curvedTextToCutPath(FONT, 'SMITH', curve({ path: FROWN() }), place, canvasBox, phys)
     const b = curvedTextToCutPath(FONT, 'SMITH', curve({ path: FROWN() }), place, canvasBox, phys)
     expect(a).toBe(b)
+  })
+})
+
+// ── The letters stand ON the path (2026-12-02, Denise: "make the text sit on the guide line") ───────────────
+// A flat "arc" (peak on the chord) is a straight baseline at y = 200, so where the letter bottoms land is exact.
+const FLAT = () => {
+  const p0 = { x: 100, y: 200 }, p2 = { x: 420, y: 200 }
+  return { p0, control: bezierControlFromPeak(p0, { x: 260, y: 200 }, p2), p2 }
+}
+const BOLD = (over: Partial<CurveParams> = {}) => P({ bold: true, ...over })
+// Decode the baked PNG → inked extents in CANVAS units (crop offset applied, density divided out).
+async function inkBox(r: CurvedArcResult) {
+  const img = await loadImage(r.dataUrl)
+  const c = createCanvas(img.width, img.height); const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0)
+  const d = ctx.getImageData(0, 0, img.width, img.height).data
+  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1
+  const colBottom = new Map<number, number>()
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (d[(y * img.width + x) * 4 + 3] > 10) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+    colBottom.set(x, y)
+  }
+  const D = r.density
+  return {
+    left: r.offsetX + minX / D, right: r.offsetX + (maxX + 1) / D, top: r.offsetY + minY / D, bottom: r.offsetY + (maxY + 1) / D,
+    bottomAt: (canvasX: number) => { const y = colBottom.get(Math.round((canvasX - r.offsetX) * D)); return y == null ? null : r.offsetY + (y + 1) / D },
+  }
+}
+
+describe('type-on-path — the letters stand ON the path', () => {
+  it('flat path: flat-bottomed capitals end at the path (their baseline), centered along it, standing above it', async () => {
+    const b = await inkBox(renderCurvedArc('HHHH', BOLD({ path: FLAT() }), nodeFactory))
+    expect(Math.abs(b.bottom - 200)).toBeLessThan(1.01)   // the baseline IS the path (anti-aliased edge ≤ 1 px)
+    expect(b.top).toBeLessThan(200 - 25)                   // cap height stands above the line (48 px Arial ≈ 34 px)
+    expect(Math.abs((b.left + b.right) / 2 - 260)).toBeLessThan(1.01) // centered on the chord midpoint
+  })
+  it('a density-2 bake reports the same canvas-unit baseline', async () => {
+    const r = renderCurvedArc('HHHH', BOLD({ path: FLAT() }), nodeFactory, 2)
+    const b = await inkBox(r)
+    expect(r.density).toBe(2)
+    expect(Math.abs(b.bottom - 200)).toBeLessThan(0.76)
+  })
+  it('frown: a lone stem at the peak has its bottom on the peak point', async () => {
+    const b = await inkBox(renderCurvedArc('I', BOLD({ path: FROWN() }), nodeFactory))
+    const bottom = b.bottomAt(260)
+    expect(bottom).not.toBeNull()
+    expect(Math.abs(bottom! - 120)).toBeLessThan(1.01) // peak (260,120); the tangent is horizontal there
+  })
+  it('the cut engine ends the same glyphs on the same line (preview/cut parity at the baseline)', async () => {
+    const r = renderCurvedArc('HHHH', BOLD({ path: FLAT() }), nodeFactory)
+    // identity physical mapping: 1 canvas px = 1 output px at 300 dpi; the image CENTER is what the cut anchors to
+    const box = { left: 0, top: 0, width: 680, height: 850 }, ph = { width_in: 680 / 300, height_in: 850 / 300 }
+    const center = { left: r.offsetX + r.width / 2, top: r.offsetY + r.height / 2, scaleX: 1, scaleY: 1, angle: 0 }
+    const d = curvedTextToCutPath(FONT, 'HHHH', curve({ path: FLAT(), fontSizePx: 48 }), center, box, ph)
+    const ys = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((_, i) => i % 2 === 1)
+    expect(Math.abs(Math.max(...ys) - 200)).toBeLessThan(1.5)
   })
 })

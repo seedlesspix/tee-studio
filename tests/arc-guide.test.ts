@@ -8,7 +8,7 @@ const quadAt = (g: { p0: { x: number; y: number }; control: { x: number; y: numb
   return { x: u * u * g.p0.x + 2 * u * t * g.control.x + t * t * g.p2.x, y: u * u * g.p0.y + 2 * u * t * g.control.y + t * t * g.p2.y }
 }
 
-describe('degreesArcGuide — a computed guide for a degrees-only arc zone', () => {
+describe('degreesArcGuide — the computed path of a degrees-only arc zone (the guide AND the bake path)', () => {
   it('no arc for 0 / non-finite degrees or an empty box', () => {
     expect(degreesArcGuide(box, 0)).toBeNull()
     expect(degreesArcGuide(box, NaN)).toBeNull()
@@ -24,7 +24,7 @@ describe('degreesArcGuide — a computed guide for a degrees-only arc zone', () 
     const chord = g.p2.x - g.p0.x
     expect(chord).toBeGreaterThan(0.9 * 320)
     expect(chord).toBeLessThanOrEqual(320 + 1e-9) // never wider than the assumed text length
-    // the arc's bounding box is centered on the box center (where the baked text lands)
+    // the arc's bounding box is centered on the box center (the text is baked along this very path)
     expect((peak.y + g.p0.y) / 2).toBeCloseTo(300, 6)
   })
   it('a smile (negative) is the mirror image', () => {
@@ -36,18 +36,6 @@ describe('degreesArcGuide — a computed guide for a degrees-only arc zone', () 
     const sag = (d: number) => { const g = degreesArcGuide(box, d)!; return g.p0.y - quadAt(g, 0.5).y }
     expect(sag(90)).toBeGreaterThan(sag(45))
     expect(sag(0.5)).toBeLessThan(0.5)
-  })
-  it('fitted to a placed text: spans exactly its width, centered on it, and sags less than the box default', () => {
-    const d = degreesArcGuide(box, 45)!
-    const f = degreesArcGuide(box, 45, 0.8, { chord: 200, cx: 260, cy: 330 })!
-    expect(f.p0.x).toBeCloseTo(160, 6); expect(f.p2.x).toBeCloseTo(360, 6)
-    expect(quadAt(f, 0.5).x).toBeCloseTo(260, 6)
-    expect((quadAt(f, 0.5).y + f.p0.y) / 2).toBeCloseTo(330, 6)
-    const sag = (g: typeof f) => g.p0.y - quadAt(g, 0.5).y
-    expect(sag(f)).toBeLessThan(sag(d))
-    expect(sag(f) / sag(d)).toBeCloseTo(200 / (d.p2.x - d.p0.x), 6) // same angle → sagitta scales with the chord
-    // a useless fit (no width) falls back to the box default
-    expect(degreesArcGuide(box, 45, 0.8, { chord: 0, cx: 1, cy: 1 })).toEqual(d)
   })
   it('clamps absurd degrees to the guide maximum (a quadratic cannot trace a circle)', () => {
     const a = degreesArcGuide(box, GUIDE_MAX_DEG)!, b = degreesArcGuide(box, 360)!

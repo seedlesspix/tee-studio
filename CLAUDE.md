@@ -546,7 +546,10 @@ trusting a read, ask "what does this surface refuse to show me?"
   `designer.upload.unavailable_embroidery_text_only`, while art is unavailable). The admin's degrees field
   no longer implies a default ("Blank = no arc"). **Pricing was DATA, not code:** `designer_pricing`
   Print × `hat_back` carried `price_add` 5.00 from the 2026-08-13 zone seed ($30 + $5 = $35 on a back-only
-  hat); the designer reads the row correctly, method-filtered. Verified headless (Chromium, dev server):
+  hat); the designer reads the row correctly, method-filtered. **DECIDED 2026-12-02 (Denise): the $5 Print ×
+  Hat Back charge is INTENTIONAL — a hat-back print is a small add-on, not a full $12 side. Keep it; do not
+  "fix" it to match the front. It is a business decision like the flat-per-side rule, expressible in the
+  Pricing admin if it ever changes.** Verified headless (Chromium, dev server):
   Print/Back → dashed box, straight text, Size slider, Upload + Art in the rail, no Names; Embroidery/Back →
   arc-locked text, lock note, Upload + Art hidden, box visible, no page errors.
   **Arc guide shows only while working with text (2026-12-02, Denise):** the dotted guide fades in while the
@@ -586,6 +589,25 @@ trusting a read, ask "what does this surface refuse to show me?"
   same; order page embroidery → note 13 px under the tile, print → none; no page errors. Known tightness: on the phone
   Type tab an arc zone shows the note + "Add another text", leaving the text box ~40 px (one line) — acceptable, arc
   text is single-line by rule.
+  **Text sits ON the arc + pinned (SHIPPED 2026-12-02, Denise: "the baseline of the letters should sit on the
+  dotted arc … make the text sit on the guide line").** Before: the path renderer drew glyphs with
+  `textBaseline='middle'` (em-middle on the path) AND `bakeCurvedArc` dropped the image at the path's bbox
+  center, so the guide ran through the letters and never matched exactly; plus the text was draggable off it.
+  Now: (1) `renderCurvedArc` uses the ALPHABETIC baseline for the path model only (degrees model untouched) and
+  returns `offsetX/offsetY` = the crop's top-left in placement space, and `bakeCurvedArc` places a path text
+  EXACTLY there (ignores the caller's left/top + angle, skips the print-box clamp — the admin drew the arc inside
+  the box); (2) the cut engine pivots path glyphs at the baseline (`glyphArcAffine(…, 0, …)`), so preview and cut
+  still agree (guarded: `tests/curve-path-render.test.ts` decodes the bake and checks the letter bottoms land on
+  the path within 1 px, and the cut's path-mode outline bottoms land on the same line); (3) **degrees-only arc
+  zones are type-on-path too**: `arcPathFor` = the drawn arc, else `degreesArcGuide(box, degrees)` — the SAME
+  quadratic is the guide and the bake path (the fitted-guide code + `arcGuideTick` are gone); (4) path text is
+  **PINNED** (`PATH_PIN`: lockMovementX/Y via `applyHatBackLock`, also re-applied on restore; `alignObject` and
+  the arrow-key nudge skip fully movement-locked objects). Legacy degrees-model arc text (no `_curvePath`)
+  keeps the old nudge freedom. Designs saved BEFORE this keep their old position until any edit re-bakes them
+  onto the line (test data only; 0 paid orders). Verified headless (scratchpad `arc-baseline.mjs`, pixel scan of
+  the Fabric canvas under the guide's peak): Snapback print back stem bottoms at 399 vs peak 397.8; Dad Hat
+  embroidery back 437 vs 433.8 (the embroidery look's shadow extends ~3 px below the glyph); mouse drag + arrow
+  keys move it 0.0 px on both; no page errors.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

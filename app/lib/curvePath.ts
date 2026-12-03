@@ -5,8 +5,8 @@
 //
 // KEY DIFFERENCE from the degrees model: there, radius = textLength / fixedAngle, so curvature changes
 // with text length (short text curls sharply). HERE the PATH is fixed (drawn per template on the mockup);
-// the text renders at a FIXED height, CENTERED on the path, shrinking only if it would overrun. The path
-// controls placement + curvature, NOT size. The curvature belongs to the hat, not the text.
+// the text renders at a FIXED height with its BASELINE on the path (the letters stand on the line), centered
+// along it, shrinking only if it would overrun. The path controls placement + curvature, NOT size. The curvature belongs to the hat, not the text.
 //
 // SIGN CONVENTION (app-wide, matches the customer Curve slider + the degrees fallback): a POSITIVE curve
 // is a FROWN ∩ (what sits over a cap opening); negative is a smile ∪. The path model itself carries NO
@@ -17,9 +17,11 @@
 // lies ON the curve (the visual bulge); bezierControlFromPeak() converts that to C. We sample the curve to
 // a polyline, walk it by arc length, center the run, auto-shrink to fit, and return each glyph's CENTER
 // point + baseline tangent angle IN THE PATH'S COORDINATE SPACE. The caller translates to (x,y), rotates
-// by angle, and draws the glyph centered (textAlign center, baseline middle) — same convention the
-// circular renderer already uses. This function is unit-agnostic: control points and glyph widths must be
-// in the same units (the designer uses canvas px).
+// by angle, and draws the glyph horizontally centered with its BASELINE at that point (textAlign center,
+// textBaseline alphabetic; the cut engine pivots at the baseline too) — so the drawn arc is literally the
+// line the letters stand on, the same line the dotted guide shows (Denise, 2026-12-02; it used to be the
+// em-middle, which ran the guide through the letters). This function is unit-agnostic: control points and
+// glyph widths must be in the same units (the designer uses canvas px).
 
 export interface Pt { x: number; y: number }
 export interface GlyphPlacement { x: number; y: number; angle: number } // angle radians = baseline tangent
@@ -95,35 +97,29 @@ export function pathTextLayout(p0: Pt, control: Pt, p2: Pt, glyphWidths: number[
   let s = (pathLength - effTotal) / 2 // center the run on the path
   const glyphs: GlyphPlacement[] = []
   for (let i = 0; i < w.length; i++) {
-    glyphs.push(atLength(pts, cum, s + w[i] / 2)) // glyph CENTER sits on the path
+    glyphs.push(atLength(pts, cum, s + w[i] / 2)) // the glyph's horizontal center sits on the path (its baseline rides the curve)
     s += w[i] + sp
   }
   return { glyphs, scale, pathLength }
 }
 
-// A GUIDE arc for a degrees-only configuration (no drawn path): the dotted line the designer shows while the
-// customer works with text on an arc zone (Denise, 2026-12-02 — "give degrees-only arcs a computed guide").
-// The degrees model bakes text so it spans exactly |degrees| of a circle whose radius = text length ÷ angle,
-// centered in the print box. With a curved text already on the zone, pass its rendered width + center as `fit`
-// and the guide traces THAT text (same angle, chord = its width) — the cue follows what the customer typed. With
-// nothing typed yet the guide assumes a text that fills `fraction` of the box width, centered on the box — the
-// spot the first bake lands. Positive = frown ∩ (peak above the ends), negative = smile ∪ (same sign convention
-// as the slider). |degrees| is clamped to GUIDE_MAX_DEG: one quadratic cannot trace a near-circle, and the guide
-// is a cue, the bake is the truth. Null for 0 / non-finite degrees or an empty box (= no arc, nothing to show).
+// The PATH for a degrees-only configuration (no drawn arc): used BOTH as the dotted guide the designer shows
+// while the customer works with text AND as the type-on-path the text is baked along (2026-12-02, Denise: "make
+// the text sit on the guide line") — one quadratic for both, so they cannot disagree. Centered in the print box,
+// spanning `fraction` of its width along the chord, subtending |degrees| (clamped to GUIDE_MAX_DEG: one
+// quadratic cannot trace a near-circle). Positive = frown ∩ (peak above the ends), negative = smile ∪ (the
+// slider's sign convention). Null for 0 / non-finite degrees or an empty box (= no arc, nothing to show).
 export const GUIDE_MAX_DEG = 150
 export interface GuideBox { left: number; top: number; width: number; height: number }
-export interface GuideFit { chord: number; cx: number; cy: number }
-export function degreesArcGuide(box: GuideBox, degrees: number, fraction = 0.8, fit?: GuideFit | null): { p0: Pt; control: Pt; p2: Pt } | null {
+export function degreesArcGuide(box: GuideBox, degrees: number, fraction = 0.8): { p0: Pt; control: Pt; p2: Pt } | null {
   if (!Number.isFinite(degrees) || degrees === 0 || !(box.width > 0)) return null
   const theta = Math.max((Math.min(GUIDE_MAX_DEG, Math.abs(degrees)) * Math.PI) / 180, 1e-3)
   const half = theta / 2
-  const fitted = !!fit && Number.isFinite(fit.chord) && fit.chord > 0 && Number.isFinite(fit.cx) && Number.isFinite(fit.cy)
-  // radius from the text length (empty zone) or from the chord the placed text spans (fitted)
-  const r = fitted ? fit!.chord / (2 * Math.sin(half)) : (box.width * fraction) / theta
-  const chord = fitted ? fit!.chord : 2 * r * Math.sin(half)
+  const r = (box.width * fraction) / theta // radius from the assumed text length ÷ angle (the degrees model's rule)
+  const chord = 2 * r * Math.sin(half)
   const sag = r * (1 - Math.cos(half))
-  const cx = fitted ? fit!.cx : box.left + box.width / 2
-  const cy = fitted ? fit!.cy : box.top + box.height / 2
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
   const frown = degrees > 0
   const endY = frown ? cy + sag / 2 : cy - sag / 2
   const peakY = frown ? cy - sag / 2 : cy + sag / 2
