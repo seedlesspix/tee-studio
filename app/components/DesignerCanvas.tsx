@@ -5783,7 +5783,7 @@ export default function DesignerCanvas({
   // Hat-back is curved-only + the arc is template-locked, so the Curve control is hidden there.
   // Arc guide: only while the customer is working with text on an arc zone (box focused / text selected).
   const arcGuideVisible = shouldShowArcGuide({ isArcZone: arcZones.has(shirtView), textBoxFocused, textSelected: selectedObjectType === 'text' })
-  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: arcZones.has(shirtView), artUnavailable: artAvailable === false }
+  const textProps = { textInput, textInputRef, handleTextInputChange, selectedObjectType, startNewText, dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview, fontSize, setFontSize, textInches, wrapNote, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, textColor, setTextColor: pickTextColor, textDirection, setTextDirection, curveAmount, setCurveAmount, textIsMultiline, textAlign, handleTextAlign, isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase, lockCurve: arcZones.has(shirtView), artUnavailable: artAvailable === false, printMethod }
   // ── Layers ──────────────────────────────────────────────────────────────────
   // A per-side list of everything on the shirt (FRONT-most first) for the Layers tool. Recomputed each
   // render from the live canvas; re-renders are driven by layersTick (reorder + selection), the
@@ -5927,9 +5927,12 @@ export default function DesignerCanvas({
   // dark (red-vocab: red is action-only, never selected-state).
   // Honesty note for the embroidery-look preview (shows in embroidery mode even on embroidery-only
   // products, so it rides with the method toggle rather than being tied to it).
+  // A real callout (not a grey one-liner) so it is actually read; neutral, never amber/red — it is
+  // reassurance, not a warning (Denise, 2026-12-02). The Order page echoes it for embroidery orders.
   const embNote = printMethod === 'embroidery' ? (
-    <p className="flex items-center gap-1.5 text-[11px] text-gray-500">
-      <span aria-hidden="true">🧵</span> {t('designer.embroidery_preview_note')}
+    <p role="note" data-emb-note className="flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs leading-snug text-gray-700">
+      <span aria-hidden="true" className="shrink-0">🧵</span>
+      <span>{t('designer.embroidery_preview_note', "The stitch effect on screen is just a preview — your real embroidery is stitched on our machines and looks even better in person.")}</span>
     </p>
   ) : null
   const methodToggle = (supportedMethods.length > 1 || embNote) ? (

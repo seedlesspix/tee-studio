@@ -46,7 +46,7 @@ export default function MobileTextBand({
     dbFonts, fonts, selectedFont, setSelectedFont, selectedTextPreview,
     fontSize, setFontSize, letterSpacing, setLetterSpacing, lineHeight, setLineHeight,
     textColor, setTextColor, textDirection, setTextDirection,
-    curveAmount, setCurveAmount, lockCurve, textIsMultiline, textAlign, handleTextAlign, textInches, wrapNote,
+    curveAmount, setCurveAmount, lockCurve, textIsMultiline, textAlign, handleTextAlign, textInches, wrapNote, printMethod,
     isBold, setIsBold, isItalic, setIsItalic, isUppercase, setIsUppercase,
   } = text
 
@@ -110,6 +110,14 @@ export default function MobileTextBand({
               className="min-h-0 flex-1 w-full resize-none rounded border border-gray-200 bg-gray-100 px-3 py-2 text-base leading-snug text-gray-900 outline-none focus:border-brand"
             />
             {wrapNote && <p className="text-[11px] leading-snug text-amber-800">{wrapNote}</p>}
+            {/* Arc zone (hat back): the on-screen curve is approximate — same note as desktop, method-aware. */}
+            {lockCurve && (
+              <p data-arc-note className="shrink-0 text-[11px] leading-snug text-gray-600">
+                {printMethod === 'embroidery'
+                  ? t('designer.text.arc_approx_embroidery', "The curve you see is approximate — we'll position and shape your stitching just right on the real hat.")
+                  : t('designer.text.arc_approx_print', "The curve you see is approximate — we'll position and shape your lettering just right on the real hat.")}
+              </p>
+            )}
             {selectedObjectType === 'text' && (
               <button
                 onClick={startNewText}

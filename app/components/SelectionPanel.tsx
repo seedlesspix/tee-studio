@@ -62,6 +62,7 @@ type SelectionPanelProps = {
     setCurveAmount: Dispatch<SetStateAction<number>>
     lockCurve?: boolean // arc zone (hat back with an arc configured): size + curve are template-locked, so those controls are hidden
     artUnavailable?: boolean // no library art supports the current method (the Art tool is hidden) — the embroidery note must not point at it
+    printMethod?: string | null // active method — the arc note says 'stitching' (embroidery) or 'lettering' (print)
     textInches: { w: number; h: number } | null // D-20: the selected text's printed size (null = template has no inches)
     wrapNote: string | null // D-19: "wrapped to N lines to fit" when the designer broke a line the customer didn't type
     textIsMultiline: boolean
@@ -182,6 +183,15 @@ export default function SelectionPanel({
                     </p>
                   )}
                 </div>
+                {/* Arc zone (hat back): the curve on screen is a preview — the shop positions and shapes the real
+                    arc by hand. Method-aware wording: "stitching" vs "lettering" (Denise, 2026-12-02). */}
+                {lockCurve && (
+                  <p data-arc-note className="text-[11px] text-gray-600 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 leading-relaxed">
+                    {printMethod === 'embroidery'
+                      ? t('designer.text.arc_approx_embroidery', "The curve you see is approximate — we'll position and shape your stitching just right on the real hat.")
+                      : t('designer.text.arc_approx_print', "The curve you see is approximate — we'll position and shape your lettering just right on the real hat.")}
+                  </p>
+                )}
                 {wrapNote && (
                   <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 leading-relaxed">{wrapNote}</p>
                 )}

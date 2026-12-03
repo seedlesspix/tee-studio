@@ -198,6 +198,13 @@ text selected, a dotted guide shows the arc — the line you drew, or for a
 degrees-only arc a computed curve that follows their text. It hides when
 nothing is selected and is never part of previews or order images. If you both
 draw an arc and enter degrees, the drawn arc wins.
+While they type on an arc zone, a note under the text box says the curve is
+approximate and that you'll position and shape it by hand on the real hat (it
+says "stitching" in embroidery and "lettering" in print). In embroidery mode a
+callout under the Print/Embroidery toggle says the stitch effect on screen is
+only a preview, and the Order page repeats that under the previews for
+embroidery orders. All three are wording you can change in Admin → Language
+(groups: Designer, Designer — Text, Order page).
 
 ## Pricing & discounts
 

@@ -333,6 +333,14 @@ function OrderPage() {
               </div>
             )
           })()}
+          {/* Embroidery: the previews carry the designer's stitch effect — say it is display-only here too, where
+              the customer commits. Neutral, not amber: reassurance, not a warning (Denise, 2026-12-02). */}
+          {design?.print_method === 'embroidery' && (
+            <p role="note" data-emb-note className="mt-3 flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs leading-snug text-gray-700">
+              <span aria-hidden="true" className="shrink-0">🧵</span>
+              <span>{t('order.embroidery_preview_note', "About these previews: the stitch effect is just for show — your real embroidery is stitched on our machines and looks even better in person.")}</span>
+            </p>
+          )}
           {lowResNotes.length > 0 && (
             <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <p className="font-bold">{t('order.lowres_title', 'Heads-up: an image may print blurry')}</p>

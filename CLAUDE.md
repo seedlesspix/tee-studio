@@ -571,6 +571,21 @@ trusting a read, ask "what does this surface refuse to show me?"
   `handleImageUpload` gate) and the checkbox pulses (`ring-amber-400` 1.8 s, `rightsHighlightTick`) in
   `SelectionPanel` and `MobileUploadBand`. The box still starts UNTICKED (deliberate). Verified headless on
   1440×900 and 390×844: no file chooser opens while unticked, one opens after ticking.
+  **Embroidery disclaimers (SHIPPED 2026-12-02, Denise; all three are language strings, warm not legal):**
+  (1) `designer.embroidery_preview_note` (existing key, NEW default — no admin override existed) is now a boxed grey
+  callout (`data-emb-note`, `role="note"`) under the Print/Embroidery toggle — desktop aside header AND the phone tool
+  band — "The stitch effect on screen is just a preview — your real embroidery is stitched on our machines and looks
+  even better in person." Neutral, never amber/red: reassurance, not a warning. (2) On an ARC ZONE (`lockCurve`), a note
+  under the text box — desktop `SelectionPanel` + phone `MobileTextBand` Type tab, `data-arc-note` — says the curve is
+  approximate and the shop positions/shapes it by hand on the real hat; **method-aware**:
+  `designer.text.arc_approx_embroidery` ("stitching") vs `designer.text.arc_approx_print` ("lettering" — the Snapback's
+  Print back is a real print arc), read from `printMethod`, now passed in `textProps`. (3) The Order page echoes the
+  display-only caveat under the previews for `print_method='embroidery'` rows (`order.embroidery_preview_note`,
+  `data-emb-note`, above the low-res block). Verified headless (scratchpad `emb-notes.mjs`): Dad Hat Print front/back →
+  no notes; Embroidery → callout 383×68 + arc note "stitching"; Snapback Print back → "lettering", no callout; phone the
+  same; order page embroidery → note 13 px under the tile, print → none; no page errors. Known tightness: on the phone
+  Type tab an arc zone shows the note + "Add another text", leaving the text box ~40 px (one line) — acceptable, arc
+  text is single-line by rule.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
