@@ -617,6 +617,38 @@ trusting a read, ask "what does this surface refuse to show me?"
   release the rendered path carries the nudge with no leftover transform (Δ 60,40 = 60,40), the letters still
   stand on the moved line, arrow keys move text + guide together (1,10 = 1,10), and re-wording keeps the nudge
   (61,50 → 61,50); no page errors.
+- **Log-in-to-save nudge (BUILT 2026-12-04, Denise; look proposed before push).** Grounded first: a LOGGED-OUT Save
+  design writes a `saved_designs` row owned by the browser's `tee_session` cookie (**180 days**, `SESSION_MAX_AGE`) and the
+  drafts cron protects it, so a guest save is NOT "this visit only" — it lives on that browser + behind its link until
+  login adopts it (`adoptSessionRows`); only UNSAVED work is visit-only (sessionStorage auto-draft). Desktop showed
+  "Saved ✓" + a link-first popover whose "Or log in…" was 11 px grey, non-clickable text; **on the phone a guest save
+  showed NOTHING** — Save sits inside the ☰ menu, whose row `onClick` closes the menu and unmounted the self-contained
+  `SaveDesignControl` mid-save (POST 200, no "Saved ✓", no link, no nudge; reopened menu read "Save design" again;
+  verified headless). (a) **One-time glow:** when the first object lands for a guest, the Log in button (desktop) / the
+  ☰ button (phone, where Log in lives) runs `animate-login-glow` — `@theme --animate-login-glow` in `globals.css`,
+  charcoal `rgb(17 24 39 / .22)` ring to 6 px, **1.15 s × 3, `both`, then still**; reduced motion = one still 3 px ring;
+  NEVER red (quiet non-red state vocabulary). Rule is pure in `app/lib/loginNudge.ts` (tested): object count > 0 AND
+  logged out AND session state KNOWN (`isLoading` false) AND not yet pulsed; once per tab session
+  (`sessionStorage designer.loginPulsed`), so reload / auto-draft restore / a second object never re-pulse; the React
+  flag clears after `LOGIN_PULSE_MS` 3800 via a timer that is deliberately NOT cleared on effect re-run (clearing it
+  left the class on forever and a remounted button re-glowed). (b) **Guest note:** save state (`status` / `savedOnce` /
+  the note) LIFTED into `ActionBar` so both Save buttons (desktop cluster, phone menu) read it and the note renders
+  OUTSIDE the menu — `GuestSavedNote` in `SaveDesignControl.tsx`: green ✓ "Design saved", body
+  `designer.save.guest_note`, the ONE red primary `designer.save.guest_login_button` "Log in to keep it"
+  (`startCustomerLogin`, exported from `CustomerAuthButton.tsx` — same snapshot-then-redirect as the header button;
+  verified: draft POST then `/api/customer/login?…restore=<draft>`), then the link + a quiet Copy under the reworded
+  `designer.save.link_hint`. Old `login_prefix/word/suffix` keys removed (no overrides existed). `variant="popover"`
+  under the desktop Save button (✕ / outside click) vs `variant="sheet"` under the phone top bar (✕ / 20 s) — rendered
+  as ONE variant from the designer's `isMobile` prop, never both: when both mounted and CSS hid one, the hidden popover's
+  outside-click listener dismissed the phone card on the first tap (caught headless). Verified (scratchpad
+  `login-nudge.mjs`): desktop glow class+animation at 0.65 s (ring 5.9 px), gone by 4.9 s, no re-pulse on a 2nd object
+  or after reload; popover text + Saved ✓; reduced motion = still ring; phone ☰ glows, menu closes, card 390×261 at
+  y=55, reopened menu reads Saved ✓, card survives the menu round-trip, ✕ closes it; no page errors.
+  **Side finding, pre-existing, NOT fixed:** `handleSaveDesign` sets `?restore=<id>` so a refresh lands on the save, but
+  the login-restore effect (`restoredRef` false on a fresh designer) consumes it at once — strips the param and
+  re-fetches/re-applies the just-saved design over the live canvas; after a Save the URL carries no `restore=`.
+  **Data note:** Denise's 2026-08-20 Language override of `designer.empty.login_tip` says saved designs "last for this
+  visit only" — inaccurate per the above; hers to change (offered in the proposal).
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

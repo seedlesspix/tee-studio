@@ -16,6 +16,22 @@ type Props = {
   // (e.g. "/designer?...&restore=<uuid>"). Return null to fall back to simply
   // returning to the current URL. Absent → plain login, no snapshot.
   onBeforeLogin?: () => Promise<string | null>
+  // One-time soft glow (three rings, then still) when the first object lands on the canvas for a guest —
+  // see app/lib/loginNudge.ts for the rule. Neutral charcoal, never red. Ignored once logged in.
+  pulse?: boolean
+}
+
+// Start the customer login flow. If a host provided onBeforeLogin (the designer), let it snapshot the
+// in-progress work and choose the return path; otherwise just come back to the current URL. Tokens are
+// handled server-side by /api/customer/login. Shared by the header button and the "Log in to keep it"
+// action in the guest save note (2026-12-04), so both paths snapshot the design the same way.
+export async function startCustomerLogin(onBeforeLogin?: () => Promise<string | null>): Promise<void> {
+  let returnTo: string | null = null
+  if (onBeforeLogin) {
+    try { returnTo = await onBeforeLogin() } catch { returnTo = null }
+  }
+  if (!returnTo) returnTo = window.location.pathname + window.location.search
+  window.location.href = `/api/customer/login?return_to=${encodeURIComponent(returnTo)}`
 }
 
 // Minimal customer auth button. Renders one of three states:
@@ -23,7 +39,7 @@ type Props = {
 //               and logged-in on first paint).
 //   - anon:     a "Log in" control that kicks off the OAuth flow.
 //   - logged in: "Hi, <firstName> ▾" with a dropdown containing Logout.
-export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props) {
+export function CustomerAuthButton({ variant = 'default', onBeforeLogin, pulse = false }: Props) {
   const { loggedIn, customer, isLoading } = useCustomerSession()
   const t = useT()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -53,20 +69,8 @@ export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props
   // snapshot work and choose the return path; otherwise just come back to the
   // current URL. Either way tokens are handled server-side by /api/customer/login.
   const startLogin = async () => {
-    let returnTo: string | null = null
-    if (onBeforeLogin) {
-      setBusy(true)
-      try {
-        returnTo = await onBeforeLogin()
-      } catch {
-        returnTo = null
-      }
-      setBusy(false)
-    }
-    if (!returnTo) {
-      returnTo = window.location.pathname + window.location.search
-    }
-    window.location.href = `/api/customer/login?return_to=${encodeURIComponent(returnTo)}`
+    if (onBeforeLogin) setBusy(true)
+    try { await startCustomerLogin(onBeforeLogin) } finally { setBusy(false) }
   }
 
   if (isLoading) {
@@ -88,7 +92,8 @@ export function CustomerAuthButton({ variant = 'default', onBeforeLogin }: Props
         type="button"
         onClick={startLogin}
         disabled={busy}
-        className={`inline-flex h-8 items-center whitespace-nowrap rounded px-3 text-sm font-medium transition-colors disabled:opacity-60 ${anonClass}`}
+        data-login-btn
+        className={`inline-flex h-8 items-center whitespace-nowrap rounded px-3 text-sm font-medium transition-colors disabled:opacity-60 ${anonClass}${pulse ? ' animate-login-glow' : ''}`}
       >
         {busy
           ? <span className="inline-flex items-center gap-1.5"><Spinner size={13} />{t('designer.auth.saving', 'Saving…')}</span>

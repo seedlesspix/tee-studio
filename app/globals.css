@@ -21,6 +21,21 @@
   --color-brand-dark: #9c2b25;
 }
 
+/* One-time "log in to keep this" glow on the designer's Log in button (and the phone's ☰, where Log in lives):
+   three gentle charcoal rings when the first object lands, then it stops — never a continuous blink, never red
+   (red = primary action only). The React state that applies the class clears itself after LOGIN_PULSE_MS
+   (app/lib/loginNudge.ts), so a later re-render cannot restart it. Reduced motion → one still ring instead. */
+@theme {
+  --animate-login-glow: login-glow 1.15s ease-in-out 3 both;
+  @keyframes login-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(17 24 39 / 0); }
+    50% { box-shadow: 0 0 0 6px rgb(17 24 39 / 0.22); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-login-glow { animation: none; box-shadow: 0 0 0 3px rgb(17 24 39 / 0.22); }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;

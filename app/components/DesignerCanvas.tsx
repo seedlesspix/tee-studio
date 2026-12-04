@@ -20,6 +20,7 @@ import { normalizeColorKey } from '../lib/mockupFilename'
 import { deriveProductZones, zoneLabel, customerZoneLabel, isSleeveZone } from '../lib/zones'
 import { areaHasArc, hasDrawnArc, hiddenToolKeys, shouldShowArcGuide } from '../lib/toolVisibility'
 import { degreesArcGuide, curveNudge, shiftPath } from '../lib/curvePath'
+import { shouldPulseLogin, hasLoginPulsed, markLoginPulsed, LOGIN_PULSE_MS } from '../lib/loginNudge'
 import { AUTODRAFT_KEY, buildEnvelope, parseEnvelope, shouldRestore } from '../lib/autodraft'
 import { allowNextLeave, shouldPromptBeforeLeave } from '../lib/leaveGuard'
 import { placedInches, lowResTier, effectiveDpi } from '../lib/lowRes'
@@ -1467,7 +1468,24 @@ export default function DesignerCanvas({
   // Drives the save feedback only: logged-out customers get the restore link
   // surfaced (their only handle), logged-in ones just get "Saved ✓" since it's
   // in their account. The server derives the real owner — this is never trusted.
-  const { loggedIn } = useCustomerSession()
+  const { loggedIn, isLoading: sessionLoading } = useCustomerSession()
+
+  // One-time Log in glow when the first object lands for a guest (Denise, 2026-12-04; rule in
+  // app/lib/loginNudge.ts). The blank-garment greeting's guest tip disappears at that same moment, so the
+  // button it points at takes over for ~3 s. Once per tab session (sessionStorage), so a reload / auto-draft
+  // restore / second design never re-pulses. The timer is NOT cleared on re-run: if it were, a second object
+  // arriving mid-glow would leave the class on forever and a remounted button would glow again.
+  const [loginPulse, setLoginPulse] = useState(false)
+  const loginPulsedRef = useRef(false)
+  useEffect(() => {
+    if (loginPulsedRef.current) return
+    const storage = typeof window !== 'undefined' ? window.sessionStorage : null
+    if (!shouldPulseLogin({ objectCount: canvasObjectCount, loggedIn, sessionKnown: !sessionLoading, alreadyPulsed: hasLoginPulsed(storage) })) return
+    loginPulsedRef.current = true
+    markLoginPulsed(storage)
+    setLoginPulse(true)
+    window.setTimeout(() => setLoginPulse(false), LOGIN_PULSE_MS)
+  }, [canvasObjectCount, loggedIn, sessionLoading])
   // "My Designs" library — saved designs, server-scoped to the Shopify customer
   // or the anonymous session cookie (same owner model as My Uploads).
   const [savedDesigns, setSavedDesigns] = useState<SavedDesign[]>([])
@@ -6153,6 +6171,8 @@ export default function DesignerCanvas({
         onNextStep={handleNextStep}
         pricePerItem={pricePerItem ?? undefined}
         onDownloadPng={isAdmin ? downloadPng : undefined}
+        loginPulse={loginPulse}
+        isMobile={isMobile}
       />
 
       {/* Progress strip under the top bar — Build It (here) → Order It → Pick Up/Ship.

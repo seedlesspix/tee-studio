@@ -3,61 +3,86 @@ import { useEffect, useRef, useState } from 'react'
 import { useT } from './StringsProvider'
 import Spinner from './Spinner'
 
-// "Save design" button + its feedback.
+// "Save design" button + the guest's after-save note.
 //
-// Logged in: the design lands in My Designs on any device, so a quiet "Saved ✓"
-// is enough. Logged out: the link IS the customer's only handle on the design,
-// so we surface it to copy, plus a nudge to log in (which adopts the design into
-// their account — see adoptSessionRows).
+// Logged in: the design lands in My Designs on any device, so a quiet "Saved ✓" is enough. Logged out: the
+// design lives on this browser's session (180-day cookie) and behind its link until the customer logs in —
+// which adopts it into their account (adoptSessionRows). The note after a guest save therefore leads with
+// "Log in to keep it" (the one red, primary action) and keeps the link as the fallback.
+//
+// State (status / savedOnce / the note) lives in ActionBar (2026-12-04): the phone renders this button INSIDE
+// the ☰ menu, which closes on the tap and used to unmount the whole control mid-save — the save went through,
+// but the customer saw no "Saved ✓", no link and no login nudge, and the reopened menu read "Save design"
+// again (verified headless). Lifting the state lets the desktop popover and the phone card render OUTSIDE the
+// menu, and both Save buttons (desktop cluster, phone menu) read the same status.
 
-type Props = {
-  onSave: () => Promise<{ restoreUrl: string } | null>
-  loggedIn: boolean
+export type SaveStatus = 'idle' | 'saving' | 'error'
+
+export default function SaveDesignControl({ status, savedOnce, dirty, onClick }: {
+  status: SaveStatus
+  savedOnce: boolean
   /** True when the canvas has changed since the last successful save. */
   dirty: boolean
+  onClick: () => void
+}) {
+  const t = useT()
+  // "Saved ✓" stays until the customer actually edits something (then "Save changes") — no timer.
+  const isSaved = savedOnce && !dirty
+  const text =
+    status === 'saving' ? t('designer.save.saving', 'Saving…') :
+    status === 'error' ? t('designer.save.try_again', 'Try again') :
+    isSaved ? t('designer.save.saved', 'Saved ✓') :
+    savedOnce ? t('designer.save.save_changes', 'Save changes') :
+    t('designer.save.save_design', 'Save design')
+  return (
+    <button
+      onClick={onClick}
+      disabled={status === 'saving'}
+      data-save-btn
+      className={`px-3 py-1.5 rounded text-sm border transition-colors whitespace-nowrap ${
+        isSaved
+          ? 'border-green-600 text-green-700 bg-green-50'
+          : status === 'error'
+            ? 'border-brand text-brand bg-red-50'
+            : 'border-gray-300 text-gray-800 hover:border-brand hover:text-brand'
+      }`}
+    >
+      {status === 'saving'
+        ? <span className="inline-flex items-center gap-1.5"><Spinner size={13} />{text}</span>
+        : text}
+    </button>
+  )
 }
 
-type Status = 'idle' | 'saving' | 'error'
-
-export default function SaveDesignControl({ onSave, loggedIn, dirty }: Props) {
-  const [status, setStatus] = useState<Status>('idle')
-  const [savedOnce, setSavedOnce] = useState(false)
-  const [restoreUrl, setRestoreUrl] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
+// The note a LOGGED-OUT customer sees right after saving. `popover` hangs under the desktop Save button
+// (dismiss: ✕ or a click elsewhere); `sheet` is a full-width card under the phone's top bar (dismiss: ✕, or
+// it fades after a while — the link is still in My Designs on this browser). Same content in both.
+export function GuestSavedNote({ restoreUrl, variant, onClose, onLogin }: {
+  restoreUrl: string
+  variant: 'popover' | 'sheet'
+  onClose: () => void
+  /** Starts the login flow (snapshot first, like the header button). */
+  onLogin: () => Promise<void>
+}) {
   const t = useT()
-
-  // "Saved ✓" used to time out after 2.5s because nothing tracked whether the
-  // design had since changed. Now that `dirty` does, the state can just be
-  // honest: it stays "Saved ✓" until the customer actually edits something, at
-  // which point it becomes "Save changes". No timer.
+  const [copied, setCopied] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!restoreUrl) return
-    const onClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setRestoreUrl(null)
-    }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
-  }, [restoreUrl])
+    if (variant !== 'popover') return
+    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose() }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [variant, onClose])
 
-  const handleSave = async () => {
-    setStatus('saving')
-    setCopied(false)
-    try {
-      const result = await onSave()
-      if (!result) { setStatus('error'); setTimeout(() => setStatus('idle'), 3000); return }
-      setStatus('idle')
-      setSavedOnce(true)
-      if (!loggedIn) setRestoreUrl(result.restoreUrl)
-    } catch {
-      setStatus('error')
-      setTimeout(() => setStatus('idle'), 3000)
-    }
-  }
+  useEffect(() => {
+    if (variant !== 'sheet') return
+    const id = setTimeout(onClose, 20000)
+    return () => clearTimeout(id)
+  }, [variant, onClose])
 
   const copy = async () => {
-    if (!restoreUrl) return
     try {
       await navigator.clipboard.writeText(restoreUrl)
       setCopied(true)
@@ -66,67 +91,59 @@ export default function SaveDesignControl({ onSave, loggedIn, dirty }: Props) {
       // Clipboard blocked — the input is selectable as a fallback.
     }
   }
+  const login = async () => {
+    setBusy(true)
+    try { await onLogin() } finally { setBusy(false) }
+  }
 
-  const isSaved = savedOnce && !dirty
-  const text =
-    status === 'saving' ? t('designer.save.saving', 'Saving…') :
-    status === 'error' ? t('designer.save.try_again', 'Try again') :
-    isSaved ? t('designer.save.saved', 'Saved ✓') :
-    savedOnce ? t('designer.save.save_changes', 'Save changes') :
-    t('designer.save.save_design', 'Save design')
-
+  const shell = variant === 'popover'
+    ? 'absolute right-0 top-full z-50 mt-2 w-80'
+    : 'absolute inset-x-0 top-full z-50 px-3 pt-2'
   return (
-    <div className="relative" ref={wrapRef}>
-      <button
-        onClick={handleSave}
-        disabled={status === 'saving'}
-        className={`px-3 py-1.5 rounded text-sm border transition-colors whitespace-nowrap ${
-          isSaved
-            ? 'border-green-600 text-green-700 bg-green-50'
-            : status === 'error'
-              ? 'border-brand text-brand bg-red-50'
-              : 'border-gray-300 text-gray-800 hover:border-brand hover:text-brand'
-        }`}
-      >
-        {status === 'saving'
-          ? <span className="inline-flex items-center gap-1.5"><Spinner size={13} />{text}</span>
-          : text}
-      </button>
-
-      {restoreUrl && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-xl p-4 z-50">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-semibold text-gray-900">{t('designer.save.design_saved', 'Design saved')}</p>
-            <button
-              onClick={() => setRestoreUrl(null)}
-              aria-label={t('designer.dismiss', 'Dismiss')}
-              className="text-gray-400 hover:text-gray-700 text-xs leading-none mt-1"
-            >
-              ✕
-            </button>
-          </div>
-          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-            {t('designer.save.link_hint', 'Keep this link to come back to your design later:')}
+    <div ref={ref} data-guest-saved-note={variant} className={shell}>
+      <div role="status" aria-live="polite" className="rounded-lg border border-gray-200 bg-white p-4 shadow-xl">
+        <div className="flex items-start justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+            <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-green-600 text-[10px] font-bold text-white">✓</span>
+            {t('designer.save.design_saved', 'Design saved')}
           </p>
-          <div className="flex gap-1.5 mt-2">
-            <input
-              readOnly
-              value={restoreUrl}
-              onFocus={e => e.currentTarget.select()}
-              className="flex-1 min-w-0 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-[11px] text-gray-700 font-mono outline-none focus:border-brand"
-            />
-            <button
-              onClick={copy}
-              className="px-2.5 py-1.5 rounded text-xs font-semibold bg-brand text-white hover:bg-brand-dark transition-colors whitespace-nowrap"
-            >
-              {copied ? t('designer.save.copied', 'Copied') : t('designer.save.copy', 'Copy')}
-            </button>
-          </div>
-          <p className="text-[11px] text-gray-500 mt-3 pt-3 border-t border-gray-100 leading-relaxed">
-            {t('designer.save.login_prefix', 'Or')} <span className="font-semibold text-gray-700">{t('designer.save.login_word', 'log in')}</span> {t('designer.save.login_suffix', 'and we’ll keep it in your account — no link to hang on to.')}
-          </p>
+          <button
+            onClick={onClose}
+            aria-label={t('designer.dismiss', 'Dismiss')}
+            className="-mr-1 -mt-1 rounded p-1 text-xs leading-none text-gray-400 hover:text-gray-700"
+          >
+            ✕
+          </button>
         </div>
-      )}
+        <p className="mt-1.5 text-xs leading-relaxed text-gray-600">
+          {t('designer.save.guest_note', 'For now it lives on this browser — and the link below brings you back to it anytime. Log in and we’ll keep it in your account for good, ready on any device.')}
+        </p>
+        <button
+          onClick={login}
+          disabled={busy}
+          data-guest-login
+          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded bg-brand px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
+        >
+          {busy ? <><Spinner size={13} />{t('designer.auth.saving', 'Saving…')}</> : t('designer.save.guest_login_button', 'Log in to keep it')}
+        </button>
+        <p className="mt-3 border-t border-gray-100 pt-3 text-[11px] leading-relaxed text-gray-500">
+          {t('designer.save.link_hint', 'Or keep this link to come back to it later:')}
+        </p>
+        <div className="mt-1.5 flex gap-1.5">
+          <input
+            readOnly
+            value={restoreUrl}
+            onFocus={e => e.currentTarget.select()}
+            className="min-w-0 flex-1 rounded border border-gray-200 bg-gray-50 px-2 py-1.5 font-mono text-[11px] text-gray-700 outline-none focus:border-gray-400"
+          />
+          <button
+            onClick={copy}
+            className="whitespace-nowrap rounded border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-800 transition-colors hover:border-gray-500"
+          >
+            {copied ? t('designer.save.copied', 'Copied') : t('designer.save.copy', 'Copy')}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
