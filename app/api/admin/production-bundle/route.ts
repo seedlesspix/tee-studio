@@ -19,6 +19,7 @@ import { collectCutPaths, collectRasterCutLayers, vectorCutLayers } from '../../
 import { orderFileStem } from '../../../lib/orderFiles'
 import { assembleCutSvgUnioned, assembleLayeredCutSvg } from '../../../lib/server/cutBoolean'
 import { generateLayoutSvgForSide } from '../../../lib/server/generateLayout'
+import { LAYOUT_FALLBACK_GREY } from '../../../lib/layoutBackground'
 import { collectNnCutPaths, nnEntryFilename } from '../../../lib/server/nnCutFiles'
 import { type RosterEntry, entryHasContent, rosterValue, rosterShirtCount } from '../../../lib/namesNumbers'
 import { orderZones, zoneLabel } from '../../../lib/zones'
@@ -57,6 +58,16 @@ async function invertPng(bytes: Uint8Array): Promise<Uint8Array | null> {
 }
 
 const val = (v: unknown) => (v == null || v === '' ? '—' : String(v))
+
+// The customer's preview composite is TRANSPARENT (2026-11-30, so the store's theme shows the garment on its own
+// page color). The bundle's COPY gets the layout sheets' neutral grey behind it (Denise, 2026-12-05) so a white
+// garment / white margins read on a white viewer page — grey, never the garment color, because the garment is IN
+// the picture and a matching backdrop would swallow its silhouette. The stored preview itself is untouched; on any
+// failure the raw bytes ship as before.
+async function backPreview(bytes: Uint8Array): Promise<Uint8Array> {
+  try { return new Uint8Array(await sharp(Buffer.from(bytes)).flatten({ background: LAYOUT_FALLBACK_GREY }).png().toBuffer()) }
+  catch { return bytes }
+}
 
 // Per-side design summary from the frozen Fabric JSON: object counts + ink/vinyl colors used.
 function summarizeSide(json: string | null | undefined): string {
@@ -259,7 +270,7 @@ export async function GET(req: NextRequest) {
     const url = z.png
     if (!url) continue
     const bytes = await fetchBytes(url)
-    if (bytes) { previewsFolder.file(`${orderNo}-${z.key}-preview.png`, bytes); previewLines.push(`  ✓ Previews/${orderNo}-${z.key}-preview.png`) }
+    if (bytes) { previewsFolder.file(`${orderNo}-${z.key}-preview.png`, await backPreview(bytes)); previewLines.push(`  ✓ Previews/${orderNo}-${z.key}-preview.png`) }
     else previewLines.push(`  ⚠ Previews/${orderNo}-${z.key}-preview.png — could not fetch`)
   }
   if (!previewLines.length) previewLines.push('  (none)')
@@ -407,7 +418,7 @@ export async function GET(req: NextRequest) {
     `Cut Files (Mirrored)/ = same, flipped for heat-transfer vinyl · Layout/ = to-size`,
     `map of where every element goes (incl. photos), shown on the garment color (grey when`,
     `unknown or too light) so white ink stays visible · Previews/ = the mockup the customer`,
-    `approved · Originals/ = the file to print from · Uploads/ = web renditions.`,
+    `approved, on a grey backing (their copy is transparent) · Originals/ = the file to print from · Uploads/ = web renditions.`,
     `Cut files are union'd + cropped, cutter-ready (no clip mask). Generated on download.`,
   ]
   root.file('OrderInfo.txt', info.join('\n') + '\n')

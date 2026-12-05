@@ -661,8 +661,10 @@ trusting a read, ask "what does this surface refuse to show me?"
   / "neutral grey … unknown or too light"). Pure rule + constants in `app/lib/layoutBackground.ts` (tested, incl. an
   assembled-SVG order check); the bundle route passes `selected_color_hex` + `selected_color`; the OrderInfo.txt folder legend
   says so. Verified by rasterizing sample sheets (white rect on black / navy / white-garment / unknown → ink 255 vs bg 0 / 31 /
-  208 / 208). **NOT touched, on purpose:** the cut SVGs (both folders — machine files), `Previews/*.png` (the customer's own
-  transparent composite, fetched verbatim; a bench viewer with a checkerboard or dark page shows it fine), `Uploads/` /
+  208 / 208). **NOT touched, on purpose:** the cut SVGs (both folders — machine files), `Previews/*.png` in the STORE (the customer's own
+  transparent composite) — but the bundle's COPY is flattened onto the same neutral grey via sharp (`backPreview`, Denise's
+  follow-up the same day; grey not garment color, because the garment is in the picture and a matching backdrop would swallow
+  its silhouette; raw bytes ship if sharp fails), `Uploads/` /
   `Originals/` (the customer's files), the staff "Artwork only" PNG (transparent by stated design), and the cart.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
