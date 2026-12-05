@@ -617,7 +617,9 @@ trusting a read, ask "what does this surface refuse to show me?"
   release the rendered path carries the nudge with no leftover transform (Δ 60,40 = 60,40), the letters still
   stand on the moved line, arrow keys move text + guide together (1,10 = 1,10), and re-wording keeps the nudge
   (61,50 → 61,50); no page errors.
-- **Log-in-to-save nudge (BUILT 2026-12-04, Denise; look proposed before push).** Grounded first: a LOGGED-OUT Save
+- **Log-in-to-save nudge (SHIPPED 2026-12-05 as 6900c60 — Denise chose glow A (charcoal) and the wording, and her
+  `designer.empty.login_tip` Language override was updated the same day to match: "Designing as a guest — your work stays on
+  this device for now. Log in and anything you save is kept in your account, on any device.").** Grounded first: a LOGGED-OUT Save
   design writes a `saved_designs` row owned by the browser's `tee_session` cookie (**180 days**, `SESSION_MAX_AGE`) and the
   drafts cron protects it, so a guest save is NOT "this visit only" — it lives on that browser + behind its link until
   login adopts it (`adoptSessionRows`); only UNSAVED work is visit-only (sessionStorage auto-draft). Desktop showed
@@ -649,6 +651,19 @@ trusting a read, ask "what does this surface refuse to show me?"
   re-fetches/re-applies the just-saved design over the live canvas; after a Save the URL carries no `restore=`.
   **Data note:** Denise's 2026-08-20 Language override of `designer.empty.login_tip` says saved designs "last for this
   visit only" — inaccurate per the above; hers to change (offered in the proposal).
+- **Layout sheets carry a visible background (SHIPPED 2026-12-05, Denise: white artwork/text was invisible on the
+  staff design-file downloads).** Grounded: the production bundle's ONLY reference render is `Layout/<order>-<zone>-layout.svg`
+  (`assembleLayoutSvg` in `app/lib/server/generateLayout.ts`), which drew just a dashed border on a TRANSPARENT artboard — so
+  the default White ink of every dark-garment design vanished on a white viewer page. Now the sheet paints a full-size
+  `<rect id="garment-background">` under the artwork: the order's `selected_color_hex` when it parses AND its perceived luma is
+  ≤ 180 (white ink reads on it), else a neutral grey `#d0d0d0`; the dashed border flips to white-ish on dark sheets / dark grey
+  on light ones, and an XML comment names the source ("background = garment color Black #000000 (reference only, not printed)"
+  / "neutral grey … unknown or too light"). Pure rule + constants in `app/lib/layoutBackground.ts` (tested, incl. an
+  assembled-SVG order check); the bundle route passes `selected_color_hex` + `selected_color`; the OrderInfo.txt folder legend
+  says so. Verified by rasterizing sample sheets (white rect on black / navy / white-garment / unknown → ink 255 vs bg 0 / 31 /
+  208 / 208). **NOT touched, on purpose:** the cut SVGs (both folders — machine files), `Previews/*.png` (the customer's own
+  transparent composite, fetched verbatim; a bench viewer with a checkerboard or dark page shows it fine), `Uploads/` /
+  `Originals/` (the customer's files), the staff "Artwork only" PNG (transparent by stated design), and the cart.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the

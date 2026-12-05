@@ -9,6 +9,7 @@ import type { CanvasBox } from './cutFileGeometry'
 import type { PhysBox } from './cutFileEngine'
 import { prepareSide, isRasterObj, isTextObj, isCurvedObj, isClipartObj, outlineVectorObject } from './generateCutFile'
 import { placedInches, lowResTier, effectiveDpi } from '../lowRes'
+import { layoutBackground } from '../layoutBackground'
 
 export type LayoutResult =
   | { ok: true; svg: string; failures: string[] }
@@ -103,18 +104,35 @@ function rasterDpiNote(t: Record<string, unknown>, canvasBox: CanvasBox, phys: P
   return null
 }
 
-function assembleLayoutSvg(fragments: string[], phys: PhysBox, dpi = 300): string {
+export type LayoutOpts = {
+  fontOverride?: string | null
+  /** The order's garment color (design_orders.selected_color_hex) — the sheet's background when dark enough. */
+  garmentHex?: string | null
+  /** The garment color's name, for the bench note in the SVG. */
+  garmentName?: string | null
+}
+
+// The sheet carries a VISIBLE background (2026-12-05): the garment color when known + dark enough for white
+// ink, else light grey — white text/art on a dark tee used to vanish on a transparent artboard. The rect is
+// its own named element so Illustrator users can hide or delete it; it is reference only, never printed.
+export function assembleLayoutSvg(fragments: string[], phys: PhysBox, dpi = 300, opts: Pick<LayoutOpts, 'garmentHex' | 'garmentName'> = {}): string {
   const viewW = Math.round(phys.width_in * dpi), viewH = Math.round(phys.height_in * dpi)
+  const bg = layoutBackground(opts.garmentHex)
+  const bgNote = bg.source === 'garment'
+    ? `background = garment color${opts.garmentName ? ` ${esc(opts.garmentName)}` : ''} ${bg.fill} (reference only, not printed)`
+    : `background = neutral grey ${bg.fill} (garment color unknown or too light to show white ink; reference only, not printed)`
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${phys.width_in}in" height="${phys.height_in}in" viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="xMidYMid meet">
   <!-- PLACEMENT/LAYOUT REFERENCE — every element at true placed size + position. NOT a cut file. -->
-  <rect x="0" y="0" width="${viewW}" height="${viewH}" fill="none" stroke="#cccccc" stroke-width="2" stroke-dasharray="12 8"/>
+  <!-- ${bgNote} -->
+  <rect id="garment-background" x="0" y="0" width="${viewW}" height="${viewH}" fill="${bg.fill}"/>
+  <rect id="print-area-border" x="0" y="0" width="${viewW}" height="${viewH}" fill="none" stroke="${bg.mark}" stroke-opacity="0.7" stroke-width="2" stroke-dasharray="12 8"/>
 ${fragments.join('\n')}
 </svg>`
 }
 
 export async function generateLayoutSvgForSide(
-  canvasJson: string | null | undefined, snap: unknown, opts: { fontOverride?: string | null } = {},
+  canvasJson: string | null | undefined, snap: unknown, opts: LayoutOpts = {},
 ): Promise<LayoutResult> {
   const prep = prepareSide(canvasJson, snap)
   if (!prep.ok) return prep
@@ -144,5 +162,5 @@ export async function generateLayoutSvgForSide(
   if (fragments.length === 0) {
     return { ok: false, reason: 'empty', message: failures.length ? `no placeable elements (${failures.join('; ')})` : 'no placeable elements on this side' }
   }
-  return { ok: true, svg: assembleLayoutSvg(fragments, phys), failures }
+  return { ok: true, svg: assembleLayoutSvg(fragments, phys, 300, opts), failures }
 }

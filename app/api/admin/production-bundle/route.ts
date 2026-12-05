@@ -237,7 +237,10 @@ export async function GET(req: NextRequest) {
   const layoutFolder = root.folder('Layout')!
   const layoutLines: string[] = []
   for (const z of bundleZones) {
-    const r = await generateLayoutSvgForSide(z.canvasJson, z.snap)
+    const r = await generateLayoutSvgForSide(z.canvasJson, z.snap, {
+      garmentHex: typeof o.selected_color_hex === 'string' ? o.selected_color_hex : null,
+      garmentName: typeof o.selected_color === 'string' ? o.selected_color : null,
+    })
     if (r.ok) {
       layoutFolder.file(`${orderNo}-${z.key}-layout.svg`, r.svg)
       layoutLines.push(`  ✓ Layout/${orderNo}-${z.key}-layout.svg`)
@@ -402,7 +405,8 @@ export async function GET(req: NextRequest) {
     `FOLDERS: Cut Files/ = cutter-ready vector — text/clipart PLUS, for a placed image,`,
     `a Contour (transfer) layer + a Vinyl layer per solid color, all named in one SVG ·`,
     `Cut Files (Mirrored)/ = same, flipped for heat-transfer vinyl · Layout/ = to-size`,
-    `map of where every element goes (incl. photos) · Previews/ = the mockup the customer`,
+    `map of where every element goes (incl. photos), shown on the garment color (grey when`,
+    `unknown or too light) so white ink stays visible · Previews/ = the mockup the customer`,
     `approved · Originals/ = the file to print from · Uploads/ = web renditions.`,
     `Cut files are union'd + cropped, cutter-ready (no clip mask). Generated on download.`,
   ]
