@@ -38,6 +38,9 @@ import { normalizeTiers, type VolumeTier } from './volumeTiers'
 //   query: "tag:'design_order:<uuid>'"   ← finds it
 //   query: "tag:design_order:<uuid>"     ← silently returns nothing
 export const DESIGN_PRODUCT_TAG = '_design_product'
+// Website team's filter tag (asked 2026-12-05): their theme snippets (noindex, catalog exclusions) key on it.
+// Purely additive — our own lookups key on DESIGN_PRODUCT_TAG / design_order:<uuid>, never on this one.
+export const PREPSTATION_ORDER_TAG = 'prepstation-order'
 
 type ProductSetResult = {
   productSet: {
@@ -75,7 +78,7 @@ export type DesignProduct = {
 // reset unspecified fields"). This function only ever CREATES. If a future
 // path updates an existing product by id (reorder-recreates, retention), it
 // must re-assert the complete intended state — productType, the seo.hidden
-// metafield, BOTH tags, status — or the omissions silently reset and the
+// metafield, ALL THREE tags, status — or the omissions silently reset and the
 // product reappears in search / collections.
 export async function createDesignProduct(
   input: CreateDesignProductInput
@@ -122,7 +125,7 @@ export async function createDesignProduct(
         // (Denise-side collection, see BUILD_PLAN Day 6). Also gives admin
         // product-list filtering for free.
         productType: 'Custom Design',
-        tags: [DESIGN_PRODUCT_TAG, `design_order:${input.designOrderId}`],
+        tags: [DESIGN_PRODUCT_TAG, PREPSTATION_ORDER_TAG, `design_order:${input.designOrderId}`],
         productOptions: [
           {
             name: 'Size',

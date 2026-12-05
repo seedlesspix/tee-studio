@@ -447,7 +447,9 @@ grounding pass:
   *Product type is not equal to `Custom Design`*) — a merchant collection
   handled `all` REPLACES the auto one, so /collections/all stops listing
   design products. **Walkthrough must re-verify /collections/all after that
-  collection exists.** Sitemap check was lag-inconclusive (doc-based
+  collection exists.** → **2026-12-05 status: the `all` collection exists but carries only "Vendor ≠ imprintNext" — the
+  Custom Design exclusion was never added, so design products DO appear there (and in `orderly-emails-recommended-products`).
+  Handed to the website team as a store-data fix; see CLAUDE.md "Checkout products in the catalog".** Sitemap check was lag-inconclusive (doc-based
   confidence; low stakes given retention deletes products in days).
 - **Direct-URL purchasability window: ACCEPTED — Denise's explicit call,
   2026-07-16 (post-walkthrough).** A design product's `/products/custom-…`

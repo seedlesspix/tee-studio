@@ -352,7 +352,7 @@ standing rule, not a one-off:
 2. **Shopify `productSet`** is a full-replace operation. Creating is safe, but
    **any future call that UPDATES an existing product by id must re-assert the
    complete intended state** — `productType: 'Custom Design'`, the
-   `seo.hidden=1` metafield, both tags, status — or the omitted fields reset
+   `seo.hidden=1` metafield, all three tags (`_design_product`, `prepstation-order`, `design_order:<uuid>`), status — or the omitted fields reset
    and the product silently reappears in search / `/collections/all`. This
    matters for reorder-recreates and any Day-7+ product mutation.
 3. **Blind API surfaces are the read-side twin**: `resourcePublicationsV2`
@@ -666,6 +666,22 @@ trusting a read, ask "what does this surface refuse to show me?"
   follow-up the same day; grey not garment color, because the garment is in the picture and a matching backdrop would swallow
   its silhouette; raw bytes ship if sharp fails), `Uploads/` /
   `Originals/` (the customer's files), the staff "Artwork only" PNG (transparent by stated design), and the cart.
+- **Checkout products in the catalog — grounded 2026-12-05 (website team + advisor report: ephemeral "Custom Design"
+  products visible in `/collections/all` on the new theme).** Live probe (Admin API + public storefront, read-only): the
+  merchant collection with handle `all` EXISTS (id 520024981820, 317 products, last edited 2026-12-05 12:02Z by the website
+  team) but its only rule is **"Vendor is not equal to imprintNext"** — the Phase-4 plan's rule **"Product type is not equal to
+  Custom Design" was never added**, so the one live test product (`custom-tri-blend-t`, vendor = the shop name) IS in it
+  (`hasProduct` true; listed in `/collections/all/products.json`). It is ALSO swept into **`orderly-emails-recommended-products`**
+  (rule: variant inventory > 0 — matches our untracked-inventory variants), the collection the Orderly email app recommends
+  from. seo.hidden still holds: absent from search (July control pair) and from `sitemap_products_1.xml` (re-verified today).
+  Product page carried NO robots meta (the website team's `deli-noindex.liquid` snippet was written but not yet wired). **Code
+  fix (ours):** products now carry a third tag **`prepstation-order`** (website team's filter key; `PREPSTATION_ORDER_TAG`) —
+  additive; our lookups still key on `_design_product` / `design_order:<uuid>`. **Store-data fixes (website team's catalog
+  page, documented for them, NOT applied by us):** add "Product type is not equal to Custom Design" to the `all` collection AND
+  to `orderly-emails-recommended-products`; wire the noindex snippet. **DO NOT UNPUBLISH from Online Store** (their first ask):
+  the cart only accepts Online Store merchandise — the Phase 3 "Cannot find variant" lesson and the Day-6 probe (both
+  `/cart/add.js` and Storefront `cartLinesAdd` reject non-Online-Store variants). `/products.json` listing is the accepted
+  residual (Denise, 2026-07-16); the retention cron ends it.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
