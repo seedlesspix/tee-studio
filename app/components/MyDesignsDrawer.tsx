@@ -90,6 +90,11 @@ export default function MyDesignsDrawer({
               <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
                 {t('designer.designs.empty_hint_pre', 'Click')} <span className="font-semibold text-gray-600">{t('designer.designs.empty_save_word', 'Save design')}</span> {t('designer.designs.empty_hint_post', 'while you work and it’ll show up here to pick back up any time.')}
               </p>
+              {/* Customers of the previous designer (ImprintNext) — their saved designs live with the shop, not here.
+                  Quiet grey, never amber/red: it is an offer, not a warning. Shown logged in or out (Denise, 2026-12-06). */}
+              <p data-old-site-note className="mt-6 rounded-lg bg-gray-50 px-4 py-3 text-left text-xs leading-relaxed text-gray-500">
+                {t('designer.my_designs.old_site_note', 'Looking for a design you saved on our old designer? We kept a copy. Email info@tshirtdeli.com with the email you used or a past order number and we’ll find it for you.')}
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
