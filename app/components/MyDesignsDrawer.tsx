@@ -1,5 +1,6 @@
 'use client'
 import { useEffect } from 'react'
+import { emailSegments } from '../lib/emailSegments'
 import { useT } from './StringsProvider'
 
 // Presentational "My Designs" slide-over. State (fetch/delete) lives in
@@ -93,7 +94,11 @@ export default function MyDesignsDrawer({
               {/* Customers of the previous designer (ImprintNext) — their saved designs live with the shop, not here.
                   Quiet grey, never amber/red: it is an offer, not a warning. Shown logged in or out (Denise, 2026-12-06). */}
               <p data-old-site-note className="mt-6 rounded-lg bg-gray-50 px-4 py-3 text-left text-xs leading-relaxed text-gray-500">
-                {t('designer.my_designs.old_site_note', 'Looking for a design you saved on our old designer? We kept a copy. Email info@tshirtdeli.com with the email you used or a past order number and we’ll find it for you.')}
+                {emailSegments(t('designer.my_designs.old_site_note', 'Looking for a design you saved on our old designer? We kept a copy. Email info@tshirtdeli.com with the email you used or a past order number and we’ll find it for you.')).map((seg, i) =>
+                  seg.kind === 'email'
+                    ? <a key={i} href={`mailto:${seg.value}`} className="font-semibold text-gray-700 underline decoration-gray-300 underline-offset-2 hover:text-gray-900">{seg.value}</a>
+                    : <span key={i}>{seg.value}</span>
+                )}
               </p>
             </div>
           ) : (
