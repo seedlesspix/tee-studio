@@ -684,6 +684,28 @@ trusting a read, ask "what does this surface refuse to show me?"
   the cart only accepts Online Store merchandise — the Phase 3 "Cannot find variant" lesson and the Day-6 probe (both
   `/cart/add.js` and Storefront `cartLinesAdd` reject non-Online-Store variants). `/products.json` listing is the accepted
   residual (Denise, 2026-07-16); the retention cron ends it.
+- **Blank SKUs + hidden PrepStation link on design orders (SHIPPED 2026-12-07, Denise's first live-order review,
+  #17527–#17529).** (1) Each size variant of the ephemeral Custom product now carries the **SKU of the blank variant
+  with the same color + size** (`blankSkusBySize` in `app/lib/blankSkus.ts`, tested; `fetchBlankVariants` in
+  `design-products.ts`, Admin API, best-effort → a Shopify hiccup never blocks the add). Nothing is appended to the
+  SKU on purpose: an identical SKU lets pick lists / SKU reports group a design order with the blank it consumes;
+  the design is already identified by the `_design_order_id` line property and the `design_order:<uuid>` tag. A
+  blank with no SKU leaves that size WITHOUT one (never invented) and logs `[add-to-cart] no blank SKU …`. Grounded
+  2026-12-07: 490 of 511 blank variants across the 37 templates have SKUs; the 21 gaps (Women's Relaxed Fit 2XL ×6,
+  Kids Hoodie Athletic Heather ×3, Dad Hat ×7, Kid EmergenTee ×3, Tote White, Koozie Yellow), one duplicate (Twill
+  Cap Natural/Black = 8965-Nat/Black twice) and one mis-map (Dad Hat **Black → `6245-Grey`**, Charcoal → `6245-BK`)
+  are Shopify data for Denise to fix. Orders placed before this carry no SKU (Shopify line items are frozen); the
+  PrepStation admin shows product + color + per-size quantities, from which the blank follows. (2) Every design line
+  also carries **`_PrepStation files`** = `<APP_URL>/admin/orders?order=<design id>` (`prepStationLinkProp`,
+  `cartLineProps.ts`). Underscore properties are hidden from the customer at checkout / order status and SHOWN on the
+  Shopify admin order page (verified on #17529's `_design_order_id`); whether the default confirmation email hides
+  them is Denise's check. The admin orders page honours `?order=`: selects the group, clears filters, scrolls the row
+  into view (`data-order-row`); the admin gate now round-trips through login (`proxy.ts` stamps `x-admin-from`, the
+  layout passes `from=`, the login page accepts only same-site `/admin…` paths — verified 307 →
+  `/admin-login?from=%2Fadmin%2Forders%3Forder%3D…`). **"Printfiles by Imprintnext" on every order's Additional
+  details is the ImprintNext APP writing malformed note attributes (`name` / `value` rows) to every new order — not
+  our code (we set no cart/order attributes), not the theme (no attribute inputs or scripts on any storefront page);
+  it stamps orders with no ImprintNext product at all (#17528, pet hats). Removal = uninstall the app.**
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
