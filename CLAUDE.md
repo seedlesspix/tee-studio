@@ -676,9 +676,11 @@ trusting a read, ask "what does this surface refuse to show me?"
   from. seo.hidden still holds: absent from search (July control pair) and from `sitemap_products_1.xml` (re-verified today).
   Product page carried NO robots meta (the website team's `deli-noindex.liquid` snippet was written but not yet wired). **Code
   fix (ours):** products now carry a third tag **`prepstation-order`** (website team's filter key; `PREPSTATION_ORDER_TAG`) —
-  additive; our lookups still key on `_design_product` / `design_order:<uuid>`. **Store-data fixes (website team's catalog
-  page, documented for them, NOT applied by us):** add "Product type is not equal to Custom Design" to the `all` collection AND
-  to `orderly-emails-recommended-products`; wire the noindex snippet. **DO NOT UNPUBLISH from Online Store** (their first ask):
+  additive; our lookups still key on `_design_product` / `design_order:<uuid>`. **CLOSED 2026-12-06 (Denise):** the `all` collection now carries
+  **"Tag is not equal to `prepstation-order`"** (her choice of rule — so the TAG, not the product type, is what keeps checkout
+  products out of `/collections/all`; never drop that tag from `createDesignProduct`), verified on tagged products; the two
+  pre-tag test products are deleted by hand; the website team's noindex snippet is live on design product pages; the Orderly
+  collection is moot (app being retired). **DO NOT UNPUBLISH from Online Store** (their first ask):
   the cart only accepts Online Store merchandise — the Phase 3 "Cannot find variant" lesson and the Day-6 probe (both
   `/cart/add.js` and Storefront `cartLinesAdd` reject non-Online-Store variants). `/products.json` listing is the accepted
   residual (Denise, 2026-07-16); the retention cron ends it.
