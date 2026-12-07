@@ -7,7 +7,9 @@ import {
   publishProduct,
   deleteDesignProduct,
   waitForMediaReady,
+  fetchBlankVariants,
 } from '../../../../lib/design-products'
+import { blankSkusBySize, missingSkuSizes } from '../../../../lib/blankSkus'
 import { type RosterEntry, entryHasContent, rosterValue, rosterShirtCount, rosterSizeQuantities } from '../../../../lib/namesNumbers'
 import { resolveTiers, type VolumeTier } from '../../../../lib/volumeTiers'
 
@@ -269,6 +271,16 @@ export async function POST(
     volumeTiers = resolveTiers(design.print_method, tmpl?.volume_tiers, tmpl?.volume_tiers_embroidery)
   }
 
+  // Blank SKUs: each size variant of the design product copies the SKU of the blank variant with the same
+  // color + size, so the Shopify order / pick list names the garment to pull (2026-12-07). Best-effort:
+  // a missing SKU on the blank leaves that size without one (logged), never a made-up code.
+  let skusBySize: Record<string, string | null> = {}
+  if (design.shopify_product_id) {
+    skusBySize = blankSkusBySize(await fetchBlankVariants(design.shopify_product_id), design.selected_color, sizes)
+    const gaps = missingSkuSizes(skusBySize)
+    if (gaps.length) console.warn(`[add-to-cart] no blank SKU for ${design.product_title ?? design.shopify_product_id} / ${design.selected_color ?? 'no color'} sizes: ${gaps.join(', ')}`)
+  }
+
   // 1. Ephemeral product (per-size variants, folded price, seo.hidden, volume.tiers).
   const product = await createDesignProduct({
     designOrderId: id,
@@ -277,6 +289,7 @@ export async function POST(
     sizes,
     previewUrls,
     volumeTiers,
+    skusBySize,
   }).catch((e: Error) => e)
   if (product instanceof Error) {
     console.error('[add-to-cart] product creation failed:', product.message)

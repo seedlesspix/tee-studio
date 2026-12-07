@@ -30,6 +30,7 @@
 // product → design without a schema change) and a cart line-item property
 // (which is what the ORDERS_PAID webhook reads).
 
+import type { BlankVariant } from './blankSkus'
 import { adminGraphQL, PUBLICATION_ONLINE_STORE } from './shopify-admin'
 import { normalizeTiers, type VolumeTier } from './volumeTiers'
 
@@ -66,6 +67,7 @@ export type CreateDesignProductInput = {
   sizes: string[] // in Shopify variant order — never sorted
   previewUrls: string[] // public PNG URLs (front/back) → product media
   volumeTiers?: VolumeTier[] // this garment's per-product volume ladder → the volume.tiers metafield the discount Function reads
+  skusBySize?: Record<string, string | null> // size → the BLANK garment variant's SKU (see app/lib/blankSkus.ts); null/absent = no SKU
 }
 
 export type DesignProduct = {
@@ -136,6 +138,8 @@ export async function createDesignProduct(
         variants: input.sizes.map((size) => ({
           optionValues: [{ optionName: 'Size', name: size }],
           price,
+          // The blank's SKU so the Shopify order / pick list names the garment to pull (2026-12-07).
+          ...(input.skusBySize?.[size] ? { sku: input.skusBySize[size] } : {}),
         })),
         files: input.previewUrls.map((url) => ({
           originalSource: url,
@@ -173,6 +177,25 @@ export async function createDesignProduct(
 // Denise, embroidery Dad Hat 2026-08-07). This best-effort poll waits for the preview to finish before
 // the customer is handed to /cart. Capped + non-throwing: on timeout/failure we proceed anyway (the
 // image still self-heals on a later cart refresh), so this never blocks a real cart-add.
+/**
+ * The blank garment's variants (sku + Color/Size options) for blankSkusBySize. Best-effort: a failed
+ * fetch returns [] so a Shopify hiccup can never block the cart-add (the design product just carries no SKU).
+ */
+export async function fetchBlankVariants(productGid: string): Promise<BlankVariant[]> {
+  try {
+    const data = await adminGraphQL<{ product: { variants: { nodes: BlankVariant[] } } | null }>(
+      `query BlankVariants($id: ID!) {
+        product(id: $id) { variants(first: 250) { nodes { sku title selectedOptions { name value } } } }
+      }`,
+      { id: productGid },
+    )
+    return data.product?.variants.nodes ?? []
+  } catch (e) {
+    console.warn('[design-products] blank variants fetch failed:', (e as Error).message)
+    return []
+  }
+}
+
 export async function waitForMediaReady(
   productId: string,
   opts?: { attempts?: number; delayMs?: number }
