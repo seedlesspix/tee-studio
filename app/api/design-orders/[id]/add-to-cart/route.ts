@@ -62,6 +62,18 @@ function dedupeCartCookie(cookieHeader: string): string {
     .join('; ')
 }
 
+// Readiness-probe tuning (see step 4 below). A browser-like UA: Shopify's edge throttles anonymous
+// server fetches harder than browsers. 3 s settle = the upper end of the measured Online-Store propagation
+// window (Day-1/6 probes), used only when the probe could not be answered.
+const PROBE_USER_AGENT = 'Mozilla/5.0 (compatible; PrepStation/1.0; +https://create.tshirtdeli.com)'
+const PROBE_SETTLE_MS = 3000
+/** Retry-After header (seconds) → ms, clamped to 0.5–3 s so six attempts stay inside the function budget. */
+function retryAfterMs(header: string | null): number {
+  const sec = Number(header)
+  if (!Number.isFinite(sec) || sec <= 0) return 1500
+  return Math.min(3000, Math.max(500, sec * 1000))
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -345,24 +357,42 @@ export async function POST(
     // customer cookie — nothing touches their cart; the response is discarded), reusing the retry the old
     // inline add.js loop had. Once a probe succeeds the product is in the catalog, so the browser's own
     // /cart/add below is guaranteed to find every variant of it.
+    // 2026-12-07 incident: Shopify answered this probe with HTTP 429 (rate-limited — Vercel's shared
+    // egress address, not the customer's) for every attempt for ~1.5 h and the route failed each add with
+    // "variant not ready: HTTP 429", on BOTH the current and the rolled-back deployment. The probe is a
+    // readiness HINT, not the add itself: when Shopify refuses to ANSWER (429 / 403 / 5xx) rather than
+    // saying "cannot find variant", we wait out the known propagation window and hand off to the browser
+    // anyway — the customer's own /cart/add comes from their IP and is not throttled. Only a sustained
+    // "cannot find variant" (the product really is not in the catalog yet) still fails the add.
     let ready = false
     let lastError = ''
+    let lastStatus = 0
     for (let attempt = 1; attempt <= 6; attempt++) {
       const probe = await fetch(`${storeOrigin}/cart/add.js`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': PROBE_USER_AGENT },
         body: JSON.stringify({ items: [{ id: items[0].id, quantity: 1 }] }),
       })
       if (probe.ok) { ready = true; break }
+      lastStatus = probe.status
       const err = await probe.json().catch(() => null)
       lastError = err?.description || err?.message || `HTTP ${probe.status}`
-      if (/cannot find variant/i.test(lastError) && attempt < 6) {
+      if (attempt < 6 && /cannot find variant/i.test(lastError)) {
         await new Promise((r) => setTimeout(r, 1500))
+        continue
+      }
+      if (attempt < 6 && probe.status === 429) {
+        await new Promise((r) => setTimeout(r, retryAfterMs(probe.headers.get('retry-after'))))
         continue
       }
       break
     }
-    if (!ready) throw new Error(`variant not ready: ${lastError}`)
+    if (!ready) {
+      if (/cannot find variant/i.test(lastError)) throw new Error(`variant not ready: ${lastError}`)
+      // Throttled or refused, never told "not found": proceed blind after the settle window.
+      console.warn(`[add-to-cart] readiness probe unanswered (${lastError}, HTTP ${lastStatus}); handing off to the browser after ${PROBE_SETTLE_MS} ms`)
+      await new Promise((r) => setTimeout(r, PROBE_SETTLE_MS))
+    }
 
     // EDIT-FROM-CART (item 28), first-party model: the browser adds the EDITED design as a normal new
     // line; we cannot remove the OLD line for them from this subdomain (the store cart cookie is
