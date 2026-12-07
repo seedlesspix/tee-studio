@@ -792,6 +792,18 @@ trusting a read, ask "what does this surface refuse to show me?"
   artwork are kept (refunds, records, indefinite reprints); the checkout product ages out via retention.
   The admin derives the "Cancelled" label (`app/lib/orderStatus.ts`). Refunds / `orders/updated` are
   deliberately NOT handled (a partial refund is not a cancellation); Shopify can't un-cancel.
+  **`orders/fulfilled` + `orders/partially_fulfilled` (2026-12-07, ids 2111436390716 / 2111436423484, same
+  script) STAMP `fulfilled_at` + `fulfillment_status` ('fulfilled' | 'partial') + `fulfillment_tracking`
+  [{company, number, url}] on the paid row(s), status unchanged** (migration
+  `20261207215327_add_fulfillment_to_design_orders`). **Local pickup IS a fulfillment** — Shopify marks a
+  pickup order fulfilled on hand-over with no tracking; pickup vs shipped is derived in the admin from the
+  shipping line / ship-to address (the existing rule), not from the webhook. The admin Orders page
+  (2026-12-07, Denise): pills **Open (paid, not fulfilled, not cancelled — the DEFAULT view) / Fulfilled /
+  Cancelled / In Cart / Draft / All**; a fulfilled row's pill reads "Picked up" or "Shipped · <carrier>"
+  (`fulfilledLabel`), a partial one stays Open with a "Partially fulfilled" badge, cancelled always wins;
+  tracking numbers link out. **Delete guard (same day):** a draft that backs a `saved_designs` row is
+  HARD-BLOCKED from admin delete (the FK cascades — the customer's My Designs entry would vanish). Backfill
+  checked on ship day: both paid design orders were still unfulfilled in Shopify, nothing to write.
 - **Volume discount removed (2026-05-02)**: The order page UI used to apply 10/15/20% off at 6/12/24 shirts, but Shopify wasn't honoring it at checkout — the discount was UI-only math, never sent to Shopify. After Print Charges became real cart line items, the UI total would have undercharged customers visibly, so the discount feature was removed entirely from `app/order/page.tsx` and `app/components/DesignerCanvas.tsx`. **To reintroduce:** use Shopify automatic discounts (admin → Discounts → Automatic) keyed off cart quantity, not custom UI math. This avoids the UI/checkout pricing-mismatch bug.
 
 ### Documentation
