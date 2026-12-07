@@ -196,6 +196,48 @@ export async function fetchBlankVariants(productGid: string): Promise<BlankVaria
   }
 }
 
+/** Is the product currently published to the given publication (Online Store by default)? */
+export async function isPublishedOn(productId: string, publicationId: string = PUBLICATION_ONLINE_STORE): Promise<boolean> {
+  const data = await adminGraphQL<{ product: { publishedOnPublication: boolean } | null }>(
+    `query PublishedOn($id: ID!, $pub: ID!) { product(id: $id) { publishedOnPublication(publicationId: $pub) } }`,
+    { id: productId, pub: publicationId },
+  )
+  return data.product?.publishedOnPublication === true
+}
+
+/**
+ * Publish to the Online Store and make it STICK. 2026-12-07 incident: a store-side automation (set up by
+ * the website team on the day they asked for checkout products to be "created unpublished") unpublishes
+ * every newly created tagged product within ~3 s of creation — AFTER our publish — so the cart could not
+ * find a single design variant and every add failed. Proven with a throwaway product: published 20:54:23Z,
+ * unpublished 20:54:26Z; a LATER re-publish stays (the trigger is "product created", not "published").
+ * So: publish, then watch for a few seconds and re-publish if the state is reverted, until it has held
+ * for two consecutive checks. The cart REQUIRES Online Store publication (CLAUDE.md: never unpublish).
+ */
+export async function publishAndHold(
+  productId: string,
+  opts?: { rounds?: number; delayMs?: number },
+): Promise<{ republished: number }> {
+  const rounds = opts?.rounds ?? 5
+  const delayMs = opts?.delayMs ?? 2000
+  await publishProduct(productId)
+  let republished = 0
+  let held = 0
+  for (let i = 0; i < rounds; i++) {
+    await new Promise((r) => setTimeout(r, delayMs))
+    if (await isPublishedOn(productId)) {
+      held++
+      if (held >= 2) break
+      continue
+    }
+    held = 0
+    republished++
+    console.warn(`[design-products] ${productId} was unpublished from the Online Store after creation — re-publishing (${republished})`)
+    await publishProduct(productId)
+  }
+  return { republished }
+}
+
 export async function waitForMediaReady(
   productId: string,
   opts?: { attempts?: number; delayMs?: number }

@@ -4,7 +4,7 @@ import { serviceClient, UUID_RE } from '../../../../lib/customer-library'
 import { getStoreOrigin } from '../../../../lib/shopify'
 import {
   createDesignProduct,
-  publishProduct,
+  publishAndHold,
   deleteDesignProduct,
   waitForMediaReady,
   fetchBlankVariants,
@@ -309,8 +309,10 @@ export async function POST(
   }
 
   try {
-    // 2. Online Store publish — the session cart's owning channel.
-    await publishProduct(product.productId)
+    // 2. Online Store publish — the session cart's owning channel — held against the store-side automation
+    //    that unpublishes new tagged products seconds after creation (see publishAndHold, 2026-12-07).
+    const { republished } = await publishAndHold(product.productId)
+    if (republished) console.warn(`[add-to-cart] ${product.productId} needed ${republished} re-publish(es) to stay on the Online Store`)
 
     // 2b. Wait (best-effort) for Shopify to finish processing the design preview so the cart line shows
     // the design immediately instead of a blank image. Overlaps with variant propagation (below), so it
