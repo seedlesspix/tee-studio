@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { fulfillmentStatusFor, trackingFromFulfillments } from '../../lib/orderStatus'
 import { createClient } from '@supabase/supabase-js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   }
   console.log(`Webhook: HMAC verified via ${matched[0]}`)
 
-  // 4. Topics we act on: orders/paid (below) and orders/cancelled (here). Everything else is ACKed
+  // 4. Topics we act on: orders/paid (below), orders/cancelled and orders/fulfilled + orders/partially_fulfilled (here). Everything else is ACKed
   // with 200 so Shopify stops retrying.
   const topic = request.headers.get('x-shopify-topic')
 
@@ -110,6 +111,55 @@ export async function POST(request: NextRequest) {
     }
     console.log(`Webhook: orders/cancelled → stamped ${paidRows.length} design row(s) for Shopify order ${cancelledOrderId} (${cancelReason ?? 'no reason'})`)
     return NextResponse.json({ message: `Cancelled ${paidRows.length} design(s)` }, { status: 200 })
+  }
+
+  if (topic === 'orders/fulfilled' || topic === 'orders/partially_fulfilled') {
+    // Fulfillment STAMPS the paid design row(s) — fulfilled_at + fulfillment_status ('fulfilled' |
+    // 'partial') + fulfillment_tracking — and changes nothing else (Denise, 2026-12-07; same shape as
+    // cancellations). Status stays 'completed'. Local pickup is a fulfillment too (Shopify marks a pickup
+    // order fulfilled when it is handed over, with no tracking); the admin derives "Picked up" vs
+    // "Shipped" from the order's shipping line, not from anything decided here. Idempotent: a re-delivery
+    // or a later full fulfillment after a partial one simply re-stamps.
+    let fBody: any
+    try { fBody = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 }) }
+    const fOrderId = fBody?.id != null ? String(fBody.id) : ''
+    if (!fOrderId) return NextResponse.json({ error: 'Missing order id' }, { status: 400 })
+    const fStatus = fulfillmentStatusFor(topic, fBody?.fulfillment_status)
+    const tracking = trackingFromFulfillments(fBody?.fulfillments)
+    const successTimes: string[] = ((Array.isArray(fBody?.fulfillments) ? fBody.fulfillments : []) as any[])
+      .filter((f) => f && (!f.status || f.status === 'success') && typeof f.created_at === 'string')
+      .map((f) => f.created_at as string)
+      .sort()
+    const fulfilledAt = successTimes.length ? successTimes[successTimes.length - 1] : new Date().toISOString()
+    const sb = createClient(supabaseUrl, serviceRoleKey)
+    let { data: rows, error: findErr } = await sb
+      .from('design_orders').select('id, status').eq('shopify_order_id', fOrderId)
+    if (!findErr && (rows ?? []).length === 0) {
+      const ids = [...new Set(((fBody?.line_items || []) as any[])
+        .map((item) => (item.properties || []).find((p: any) => p.name === '_design_order_id')?.value)
+        .filter((v: any): v is string => typeof v === 'string' && v.length > 0))]
+      if (ids.length) ({ data: rows, error: findErr } = await sb.from('design_orders').select('id, status').in('id', ids))
+    }
+    if (findErr) {
+      console.error(`Webhook: ${topic} lookup failed:`, findErr)
+      return NextResponse.json({ error: 'Lookup failed' }, { status: 500 })
+    }
+    const paidRows = (rows ?? []).filter((r) => r.status === 'completed')
+    if (paidRows.length === 0) {
+      console.log(`Webhook: ${topic} for Shopify order ${fOrderId} matched no paid design rows — nothing to stamp`)
+      return NextResponse.json({ message: 'No paid design rows for this order — skipped' }, { status: 200 })
+    }
+    const { error: stampErr } = await sb
+      .from('design_orders')
+      .update({ fulfilled_at: fulfilledAt, fulfillment_status: fStatus, fulfillment_tracking: tracking as any })
+      .in('id', paidRows.map((r) => r.id))
+      .eq('status', 'completed')
+    if (stampErr) {
+      console.error(`Webhook: ${topic} stamp failed:`, stampErr)
+      return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+    }
+    console.log(`Webhook: ${topic} → stamped ${paidRows.length} design row(s) for Shopify order ${fOrderId} as ${fStatus} (${tracking.length} tracking entr${tracking.length === 1 ? 'y' : 'ies'})`)
+    return NextResponse.json({ message: `Fulfillment (${fStatus}) recorded on ${paidRows.length} design(s)` }, { status: 200 })
   }
 
   if (topic !== 'orders/paid') {

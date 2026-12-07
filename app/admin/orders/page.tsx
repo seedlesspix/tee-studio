@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Tables } from '@/types/database'
 import { useT } from '../../components/StringsProvider'
-import { displayStatusKey, cancelReasonLabel } from '../../lib/orderStatus'
+import { displayStatusKey, cancelReasonLabel, fulfilledLabel, type TrackingInfo } from '../../lib/orderStatus'
 import { orderZones, zoneLabel } from '../../lib/zones'
 
 // First zone (sleeve/hat) preview PNG on an order, or null — so the admin thumbnail + the Design-Files /
@@ -59,7 +59,8 @@ type ShippingLine = {
 
 type DecalUsed = { number: number; name: string }
 
-type Order = Omit<Tables<'design_orders'>, 'quantities' | 'uploaded_files' | 'shipping_address' | 'billing_address' | 'shipping_lines' | 'decals_used'> & {
+type Order = Omit<Tables<'design_orders'>, 'quantities' | 'uploaded_files' | 'shipping_address' | 'billing_address' | 'shipping_lines' | 'decals_used' | 'fulfillment_tracking'> & {
+  fulfillment_tracking: TrackingInfo[] | null
   quantities: Record<string, number> | null
   uploaded_files: UploadedFile[] | null
   shipping_address: Address | null
@@ -132,6 +133,7 @@ const STATUS_COLORS: Record<string, string> = {
   ordering: 'bg-blue-100 text-blue-800',
   cart_created: 'bg-orange-100 text-orange-800',
   completed: 'bg-green-100 text-green-800',
+  fulfilled: 'bg-teal-100 text-teal-800', // derived: a PAID row Shopify has fully fulfilled (status unchanged)
   cancelled: 'bg-red-100 text-red-800', // derived: a PAID row with cancelled_at set (status unchanged)
 }
 
@@ -146,19 +148,28 @@ const STATUS_LABELS: Record<string, string> = {
   ordering: 'Ordering',
   cart_created: 'In Cart',
   completed: 'Paid',
+  fulfilled: 'Fulfilled',
   cancelled: 'Cancelled',
 }
 // Display key = the stored status, except a paid row Shopify has CANCELLED (cancelled_at stamped by the
 // orders/cancelled webhook) shows as "Cancelled". The stored status stays 'completed' on purpose — see
 // app/lib/orderStatus.ts.
 const statusLabel = (key: string) => STATUS_LABELS[key] ?? key
+// The pill text for one order: a fully fulfilled row says what actually happened — "Picked up" for a
+// pickup order, "Shipped · <carrier>" for a shipped one (2026-12-07) — everything else is the plain label.
+const statusLabelFor = (o: Order) => {
+  const key = displayStatusKey(o)
+  return key === 'fulfilled' ? fulfilledLabel(fulfillmentOf(o)?.isPickup ?? false, o.fulfillment_tracking) : statusLabel(key)
+}
 
 export default function OrdersAdmin() {
   const t = useT()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [filter, setFilter] = useState('all')
+  // Default view = OPEN work: paid, not yet fulfilled, not cancelled (Denise, 2026-12-07). The deep link
+  // (?order=) and the pills switch it.
+  const [filter, setFilter] = useState('completed')
   const [search, setSearch] = useState('')
   const [sortMode, setSortMode] = useState<'newest' | 'desired'>('newest') // BETA #30: newest ⇄ soonest desired-by
   const [deleting, setDeleting] = useState(false)
@@ -297,12 +308,21 @@ export default function OrdersAdmin() {
       })
       if (res.ok) savedCount = (await res.json()).savedCount ?? 0
     } catch { /* leave null → generic caution */ }
+    // HARD BLOCK (Denise, 2026-12-07): a row that backs a customer's My Designs entry is never deleted from
+    // here — saved_designs cascades on delete, so this would silently destroy their saved work. The customer
+    // removes it from My Designs themselves (or it ages out); then the draft can be deleted.
+    if (savedCount !== null && savedCount > 0) {
+      alert(
+        `Not deleted. ${savedCount === 1 ? 'One of these designs is' : `${savedCount} of these designs are`} saved in a customer's My Designs. ` +
+        `Deleting ${savedCount === 1 ? 'it' : 'them'} would permanently destroy the customer's saved work.\n\n` +
+        `Once the customer removes the design from My Designs (or it ages out), it can be deleted here.`
+      )
+      return
+    }
     const savedWarn =
       savedCount === null
-        ? `\n\nIf a customer saved any of these to "My Designs", that saved entry is removed too.`
-        : savedCount > 0
-          ? `\n\n🚨 ${savedCount} of these ${savedCount > 1 ? "are customers'" : "is a customer's"} SAVED design${savedCount > 1 ? 's' : ''} (My Designs) — deleting will PERMANENTLY DESTROY their saved work.`
-          : ''
+        ? `\n\nThe saved-design check could not run. If a customer saved any of these to "My Designs", that saved entry is removed too.`
+        : ''
     if (!confirm(
       `Permanently delete ${label} (${n} design${n > 1 ? 's' : ''})?${savedWarn}\n\n` +
       `This cannot be undone.`
@@ -318,6 +338,7 @@ export default function OrdersAdmin() {
   const orderCounts = {
     all: orders.length,
     completed: orders.filter(o => displayStatusKey(o) === 'completed').length,
+    fulfilled: orders.filter(o => displayStatusKey(o) === 'fulfilled').length,
     cancelled: orders.filter(o => displayStatusKey(o) === 'cancelled').length,
     cart_created: orders.filter(o => o.status === 'cart_created').length,
     draft: orders.filter(o => o.status === 'draft').length,
@@ -333,13 +354,14 @@ export default function OrdersAdmin() {
             className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-black outline-none focus:border-brand font-mono placeholder-gray-400" />
           <div className="flex gap-1 flex-wrap">
             {[
-              { key: 'all', label: `All (${orderCounts.all})` },
-              { key: 'completed', label: `Paid (${orderCounts.completed})` },
-              { key: 'cancelled', label: `Cancelled (${orderCounts.cancelled})` },
-              { key: 'cart_created', label: `In Cart (${orderCounts.cart_created})` },
-              { key: 'draft', label: `Draft (${orderCounts.draft})` },
-            ].map(({ key, label }) => (
-              <button key={key} onClick={() => setFilter(key)}
+              { key: 'completed', label: `Open (${orderCounts.completed})`, title: 'Paid and not yet fulfilled' },
+              { key: 'fulfilled', label: `Fulfilled (${orderCounts.fulfilled})`, title: 'Picked up or shipped' },
+              { key: 'cancelled', label: `Cancelled (${orderCounts.cancelled})`, title: 'Cancelled in Shopify' },
+              { key: 'cart_created', label: `In Cart (${orderCounts.cart_created})`, title: 'In a customer cart, not paid' },
+              { key: 'draft', label: `Draft (${orderCounts.draft})`, title: 'Saved or abandoned designs, not ordered' },
+              { key: 'all', label: `All (${orderCounts.all})`, title: 'Everything' },
+            ].map(({ key, label, title }) => (
+              <button key={key} onClick={() => setFilter(key)} title={title}
                 className={`px-2 py-1 rounded text-[10px] font-mono uppercase tracking-wide transition-all border ${
                   filter === key
                     ? 'bg-brand text-white font-bold border-brand'
@@ -422,7 +444,7 @@ export default function OrdersAdmin() {
                         ) : null
                       })()}
                       <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase ${STATUS_COLORS[displayStatusKey(first)] || 'bg-gray-200 text-gray-800'}`}>
-                        {statusLabel(displayStatusKey(first))}
+                        {statusLabelFor(first)}
                       </span>
                     </div>
                   </div>
@@ -496,12 +518,18 @@ export default function OrdersAdmin() {
                     </span>
                   )}
                   <span className={`px-3 py-1.5 rounded-full text-xs font-mono uppercase font-bold ${STATUS_COLORS[displayStatusKey(first)] || 'bg-gray-200 text-gray-800'}`}>
-                    {statusLabel(displayStatusKey(first))}
+                    {statusLabelFor(first)}
                   </span>
                   {first.cancelled_at && (
                     <span className="px-3 py-1.5 rounded-full text-xs font-mono bg-red-50 text-red-800 border border-red-200"
                       title="Cancelled in Shopify. The order record, customer details and artwork are kept.">
                       Cancelled {new Date(first.cancelled_at).toLocaleDateString()} · {cancelReasonLabel(first.cancel_reason)}
+                    </span>
+                  )}
+                  {first.fulfilled_at && !first.cancelled_at && (
+                    <span className={`px-3 py-1.5 rounded-full text-xs font-mono border ${first.fulfillment_status === 'partial' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}
+                      title={first.fulfillment_status === 'partial' ? 'Shopify marked part of this order fulfilled; the rest is still open.' : 'Marked fulfilled in Shopify.'}>
+                      {first.fulfillment_status === 'partial' ? 'Partially fulfilled' : (fulfillment?.isPickup ? 'Picked up' : 'Shipped')} {new Date(first.fulfilled_at).toLocaleDateString()}
                     </span>
                   )}
                   {first.shopify_cart_url && first.status !== 'completed' && (
@@ -542,6 +570,14 @@ export default function OrdersAdmin() {
                           <span className="font-semibold">{fulfillment.method}</span>
                         </div>
                       )}
+                      {(first.fulfillment_tracking ?? []).filter(t => t.number || t.url).map((t, i) => (
+                        <div key={i} className="flex justify-between gap-2">
+                          <span className="text-gray-600">Tracking{t.company ? ` (${t.company})` : ''}</span>
+                          {t.url
+                            ? <a href={t.url} target="_blank" rel="noreferrer" className="font-mono text-brand hover:underline truncate">{t.number ?? 'Track ↗'}</a>
+                            : <span className="font-mono">{t.number}</span>}
+                        </div>
+                      ))}
                       {first.shipping_address && <AddressBlock label="Ship to" addr={first.shipping_address} />}
                       {first.billing_address && <AddressBlock label="Bill to" addr={first.billing_address} />}
                     </div>

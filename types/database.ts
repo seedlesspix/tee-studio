@@ -212,6 +212,9 @@ export type Database = {
           decals_used: Json | null
           design_acknowledged_at: string | null
           desired_by: string | null
+          fulfilled_at: string | null
+          fulfillment_status: string | null
+          fulfillment_tracking: Json | null
           id: string
           notes: string | null
           price_per_item: number | null
@@ -262,6 +265,9 @@ export type Database = {
           decals_used?: Json | null
           design_acknowledged_at?: string | null
           desired_by?: string | null
+          fulfilled_at?: string | null
+          fulfillment_status?: string | null
+          fulfillment_tracking?: Json | null
           id?: string
           notes?: string | null
           price_per_item?: number | null
@@ -312,6 +318,9 @@ export type Database = {
           decals_used?: Json | null
           design_acknowledged_at?: string | null
           desired_by?: string | null
+          fulfilled_at?: string | null
+          fulfillment_status?: string | null
+          fulfillment_tracking?: Json | null
           id?: string
           notes?: string | null
           price_per_item?: number | null
