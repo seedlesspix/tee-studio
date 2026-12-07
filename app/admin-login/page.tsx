@@ -13,7 +13,9 @@ function LoginForm() {
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
-  const from = searchParams.get('from') || '/admin/orders'
+  // Only ever return INSIDE the admin (a same-site path) — never an outside URL someone put in the link.
+  const rawFrom = searchParams.get('from') || ''
+  const from = /^\/admin(\/|\?|$)/.test(rawFrom) ? rawFrom : '/admin/orders'
 
   const handleSendCode: FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault()

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import { createClient } from '../lib/supabase/server'
 import SignOutButton from './SignOutButton'
 import AdminTabs from './AdminTabs'
@@ -9,7 +10,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user?.email) {
-    redirect('/admin-login')
+    // Come back to the page that was asked for (e.g. a Shopify order's `_PrepStation files` deep link to
+    // /admin/orders?order=<id>) once the code is entered — the proxy stamps the request URL for us.
+    const from = (await headers()).get('x-admin-from')
+    redirect(from ? `/admin-login?from=${encodeURIComponent(from)}` : '/admin-login')
   }
 
   // Admin access is now the `admins` list (BETA #23) — is_admin() checks it by email. is_admin_owner()

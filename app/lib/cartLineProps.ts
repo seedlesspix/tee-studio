@@ -25,3 +25,16 @@ export function visibleLineProps(input: { desiredBy?: string | null; notes?: str
   if (notes) props[DESIGN_NOTES_PROPERTY] = notes.length > NOTES_PROPERTY_MAX ? notes.slice(0, NOTES_PROPERTY_MAX - 1).trimEnd() + '…' : notes
   return props
 }
+
+// HIDDEN (underscore) link from the Shopify order straight to this design in the PrepStation admin
+// (Denise, 2026-12-07). Shopify hides underscore properties from the customer at checkout / on the order
+// status page; the admin order page shows them (verified on #17529's `_design_order_id`). The target is
+// the admin orders page with `?order=<id>`, which selects + scrolls to that order and sits behind the
+// admin login (the login page returns to it afterwards).
+export const PREPSTATION_LINK_PROPERTY = '_PrepStation files'
+
+export function prepStationLinkProp(appUrl: string | null | undefined, designOrderId: string): Record<string, string> {
+  const base = (appUrl ?? '').trim().replace(/\/+$/, '')
+  if (!base) return {}
+  return { [PREPSTATION_LINK_PROPERTY]: `${base}/admin/orders?order=${encodeURIComponent(designOrderId)}` }
+}

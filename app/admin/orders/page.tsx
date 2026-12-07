@@ -175,6 +175,25 @@ export default function OrdersAdmin() {
       })
   }, [])
 
+  // Deep link from a Shopify order (`_PrepStation files` = /admin/orders?order=<design id>): once the rows
+  // are in, select the group holding that design, clear any filter that would hide it, and scroll it into
+  // view. Runs once per load; `?order=` stays in the address so a refresh lands on the same order.
+  const [deepLinkApplied, setDeepLinkApplied] = useState(false)
+  useEffect(() => {
+    if (loading || deepLinkApplied) return
+    setDeepLinkApplied(true)
+    const wanted = new URLSearchParams(window.location.search).get('order')
+    if (!wanted) return
+    const row = orders.find(o => o.id === wanted)
+    if (!row) return
+    setFilter('all')
+    setSearch('')
+    setSelectedKey(row.shopify_order_number ? `order-${row.shopify_order_number}` : row.id)
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-order-row="${CSS.escape(row.id)}"]`)?.scrollIntoView({ block: 'center' })
+    })
+  }, [loading, deepLinkApplied, orders])
+
   const rowMatches = (o: Order) => {
     const matchStatus = filter === 'all' || displayStatusKey(o) === filter
     const q = search.toLowerCase()
@@ -354,7 +373,7 @@ export default function OrdersAdmin() {
             const first = group.rows[0]
             const multi = group.rows.length > 1
             return (
-              <div key={group.key} onClick={() => setSelectedKey(group.key)}
+              <div key={group.key} onClick={() => setSelectedKey(group.key)} data-order-row={first.id}
                 className={`flex gap-3 p-4 border-b border-gray-100 cursor-pointer transition-all hover:bg-gray-50 ${
                   selectedKey === group.key ? 'bg-gray-50 border-l-2 border-l-brand' : ''
                 }`}>

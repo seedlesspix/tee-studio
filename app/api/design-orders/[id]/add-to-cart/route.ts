@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { visibleLineProps, DESIRED_BY_PROPERTY, DESIGN_NOTES_PROPERTY } from '../../../../lib/cartLineProps'
+import { visibleLineProps, prepStationLinkProp, DESIRED_BY_PROPERTY, DESIGN_NOTES_PROPERTY } from '../../../../lib/cartLineProps'
 import { serviceClient, UUID_RE } from '../../../../lib/customer-library'
 import { getStoreOrigin } from '../../../../lib/shopify'
 import {
@@ -312,14 +312,15 @@ export async function POST(
     // under the line item on the Shopify order page, packing slip, confirmation email and the cart. Per
     // line, so a cart with several designs shows each design's own date. See app/lib/cartLineProps.ts.
     const visible = visibleLineProps({ desiredBy, notes: resolvedNotes === undefined ? design.notes : resolvedNotes })
+    // Hidden link to this design's PrepStation admin entry (underscore = never shown to the customer).
+    const hidden = { ...prepStationLinkProp(process.env.NEXT_PUBLIC_APP_URL, id), _design_order_id: id }
     const items = nnActive
       ? rosterEntries.map((e) => {
           const props: Record<string, string> = {}
           const nm = rosterValue(e, 'name'); if (nm) props.Name = nm
           if (e.number) props.Number = String(e.number)
           const tt = rosterValue(e, 'title'); if (tt) props.Title = tt
-          Object.assign(props, visible)
-          props._design_order_id = id
+          Object.assign(props, visible, hidden)
           return {
             id: Number(product.variantsBySize[e.size].split('/').pop()),
             quantity: Math.max(1, Math.floor(e.qty) || 1),
@@ -329,7 +330,7 @@ export async function POST(
       : Object.entries(effQuantities).map(([size, quantity]) => ({
           id: Number(product.variantsBySize[size].split('/').pop()),
           quantity,
-          properties: { ...visible, _design_order_id: id },
+          properties: { ...visible, ...hidden },
         }))
 
     // Defensive: the guards above (per-size sum > 0 / roster shirt count > 0) guarantee ≥1 line, but the

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatDesiredBy, visibleLineProps, NOTES_PROPERTY_MAX } from '../app/lib/cartLineProps'
+import { formatDesiredBy, visibleLineProps, prepStationLinkProp, PREPSTATION_LINK_PROPERTY, NOTES_PROPERTY_MAX } from '../app/lib/cartLineProps'
 
 describe('formatDesiredBy', () => {
   it('formats an ISO date for staff, with no timezone drift', () => {
@@ -31,5 +31,17 @@ describe('visibleLineProps', () => {
     const out = visibleLineProps({ notes: long })['Design notes']
     expect(out.length).toBe(NOTES_PROPERTY_MAX)
     expect(out.endsWith('…')).toBe(true)
+  })
+})
+
+describe('prepStationLinkProp', () => {
+  it('builds the hidden admin deep link from the app origin', () => {
+    expect(prepStationLinkProp('https://create.tshirtdeli.com/', 'abc-123')).toEqual({
+      [PREPSTATION_LINK_PROPERTY]: 'https://create.tshirtdeli.com/admin/orders?order=abc-123',
+    })
+  })
+  it('is an underscore property (hidden from the customer) and empty without an app URL', () => {
+    expect(PREPSTATION_LINK_PROPERTY.startsWith('_')).toBe(true)
+    expect(prepStationLinkProp(undefined, 'x')).toEqual({})
   })
 })
