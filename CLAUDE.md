@@ -1754,6 +1754,21 @@ includes it); (b) our job: list assets through the Admin API (new secret) and co
 bucket under `cloudinary/<public_id>`, with the manifest extended to Cloudinary refs (the backup log already
 prints `cloudinary_refs_not_in_this_backup=N` every night so the gap stays visible). ~1 day for (b).
 
+### Silent sign-in on designer load — PARKED post-launch (grounded 2026-12-06, Denise: revisit after a few weeks of real customers)
+
+Customers signed in on the store arrive at create.tshirtdeli.com signed out (separate host, separate cookies). **Grounded,
+not built.** Shopify's Customer Account API supports `prompt=none` on the authorize request (a `code` if a session exists
+at account.tshirtdeli.com, else `login_required` to our redirect_uri); the endpoint **cannot be iframed** (docs + live
+`X-Frame-Options: SAMEORIGIN`), so "silent" = a top-level redirect chain and a second designer page load (measured: authorize
+0.2–0.3 s, discovery 0.3–0.4 s; ~1–2 s + the reload end to end; the authorize endpoint rate-limits — 429 after 3 quick hits).
+**Build shape when picked up (~0.5–1 d + one theme line):** run BEFORE the designer mounts (no canvas, no leave-guard, no
+snapshot interplay; `return_to` carries the full URL incl. `?design=` / `?restore=`), gated on (a) a theme-set hint cookie on
+`.tshirtdeli.com` (`{% if customer %}`, website team) so guests never pay the round-trip, (b) no `cust_*` cookies, (c) no
+`cust_silent_tried` marker (set for ~1 h on `login_required`); the callback must treat `login_required` /
+`interaction_required` / `consent_required` as a quiet return when a `cust_oauth_silent` flow cookie is set — never
+`?login_error=`. Guest saved-design adoption (`adoptSessionRows`) already runs in the callback, so it comes free. Full
+notes in the `project_silent_signin` memory.
+
 ### Embroidery — post-launch feature thread (Denise, 2026-08-04)
 
 **Untouched territory — the THIRD production mode** (vinyl-cut / print-then-cut /
