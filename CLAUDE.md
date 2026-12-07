@@ -709,6 +709,31 @@ trusting a read, ask "what does this surface refuse to show me?"
   details is the ImprintNext APP writing malformed note attributes (`name` / `value` rows) to every new order — not
   our code (we set no cart/order attributes), not the theme (no attribute inputs or scripts on any storefront page);
   it stamps orders with no ImprintNext product at all (#17528, pet hats). Removal = uninstall the app.**
+- **🚨 2026-12-07 OUTAGE — every design add-to-cart failed 18:57–20:58 UTC ("variant not ready: HTTP 429").**
+  Timeline + lessons, because the first diagnosis was wrong. (1) An advisor read the Vercel log, saw the failures
+  start ~1 h after the SKU/PrepStation-link deploy and called for a rollback; production was rolled back to 79b2214
+  (Vercel instant rollback, MCP). **The rolled-back build failed identically** (a real customer at 20:37Z + a
+  controlled test row) → the deploy was NOT the cause. (2) The 429 was a SYMPTOM: Shopify's cart answers a
+  server-side `/cart/add.js` probe for an UNPUBLISHED variant from Vercel's address with 429, not 422. (3) **Root
+  cause: a store-side automation unpublished every newly created tagged checkout product ~3 s after creation**
+  (proven with a throwaway product: `publishablePublish` at 20:54:23Z, `publishedAt` null and `updatedAt` 20:54:26Z;
+  a LATER re-publish sticks — trigger is "product created"). It appeared the same day the website team had asked for
+  checkout products to be "created unpublished" (Shopify Flow or similar; their side). The cart only sees Online Store
+  products, so nothing could be added. (4) Fixes shipped: `publishAndHold` (`design-products.ts`) publishes, then
+  watches ~2 s × 5 and re-publishes until the state holds for two checks (logs `was unpublished … re-publishing`); and
+  the readiness probe (route step 4) treats 429/403/5xx as "unanswered" → backs off per `Retry-After`, then hands off
+  to the browser after 3 s instead of failing (only a sustained "Cannot find variant" still fails). Verified live
+  20:58Z: HTTP 200, variant cart-addable from a browser three times, SKUs `3001S-W/3001M-W/3001L-W` on the product,
+  `_PrepStation files` property present; no re-publish was needed on that run, so the automation had been switched
+  off by then — the hold stays as protection. (5) **Vercel ops facts:** an instant rollback PINS production — later
+  git pushes build but are NOT promoted until someone promotes in the dashboard (the MCP promote + a second rollback
+  were refused by the permission classifier; Denise promoted by hand). Production deployments are Vercel-Auth
+  protected, so a not-yet-promoted build cannot be exercised with curl. (6) Test artefacts: both test products
+  deleted; the test `design_orders` row `43c0d65f-…` (notes "PREPSTATION TEST", status cart_created) could not be
+  deleted from the session (SQL delete declined) — delete it from the admin Orders page or let the stale-carts cron
+  take it. **Triage rule for the next "every add fails":** before rolling back, run a controlled add on the SUSPECT
+  build AND the previous one; if both fail, look at the store (publication state of a fresh product, `publishedAt`),
+  not at the deploy.
 - **Incomplete print methods**: Code references `printMethod` but configuration unclear
 - **Back image support**: Logic for front/back shirt designs exists but incomplete
 - **No canvas-wide undo/redo** (grounded 2026-10-17): the Undo/Redo arrows in the stage toolbar are the
