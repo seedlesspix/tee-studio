@@ -694,12 +694,15 @@ trusting a read, ask "what does this surface refuse to show me?"
   2026-12-07: 490 of 511 blank variants across the 37 templates have SKUs; the 21 gaps (Women's Relaxed Fit 2XL ×6,
   Kids Hoodie Athletic Heather ×3, Dad Hat ×7, Kid EmergenTee ×3, Tote White, Koozie Yellow), one duplicate (Twill
   Cap Natural/Black = 8965-Nat/Black twice) and one mis-map (Dad Hat **Black → `6245-Grey`**, Charcoal → `6245-BK`)
-  are Shopify data for Denise to fix. Orders placed before this carry no SKU (Shopify line items are frozen); the
+  were Shopify data — **all fixed by Denise the same day (re-swept: 511/511 variants have a SKU, 0 duplicates,
+  Dad Hat Black = `6245-BK`, Charcoal = `6245-Charcoal`)**. First live confirmation of a SKU'd design product +
+  the `_PrepStation files` property is still pending (no design was added to a cart between the deploy and
+  the sweep). Orders placed before this carry no SKU (Shopify line items are frozen); the
   PrepStation admin shows product + color + per-size quantities, from which the blank follows. (2) Every design line
   also carries **`_PrepStation files`** = `<APP_URL>/admin/orders?order=<design id>` (`prepStationLinkProp`,
   `cartLineProps.ts`). Underscore properties are hidden from the customer at checkout / order status and SHOWN on the
-  Shopify admin order page (verified on #17529's `_design_order_id`); whether the default confirmation email hides
-  them is Denise's check. The admin orders page honours `?order=`: selects the group, clears filters, scrolls the row
+  Shopify admin order page AND absent from the customer's confirmation email (both verified on #17529's
+  `_design_order_id`, Denise 2026-12-07). The admin orders page honours `?order=`: selects the group, clears filters, scrolls the row
   into view (`data-order-row`); the admin gate now round-trips through login (`proxy.ts` stamps `x-admin-from`, the
   layout passes `from=`, the login page accepts only same-site `/admin…` paths — verified 307 →
   `/admin-login?from=%2Fadmin%2Forders%3Forder%3D…`). **"Printfiles by Imprintnext" on every order's Additional
