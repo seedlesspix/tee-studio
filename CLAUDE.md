@@ -804,6 +804,20 @@ trusting a read, ask "what does this surface refuse to show me?"
   tracking numbers link out. **Delete guard (same day):** a draft that backs a `saved_designs` row is
   HARD-BLOCKED from admin delete (the FK cascades — the customer's My Designs entry would vanish). Backfill
   checked on ship day: both paid design orders were still unfulfilled in Shopify, nothing to write.
+  **Paid webhook reconciles SIZES + ROSTER with the paid lines (2026-12-08, order #17534).** The customer
+  designed S:1 + XL:1, removed the S line in the Shopify cart after Next Step and paid $36 for 1 XL; the row
+  kept both sizes (only `total_price` was reconciled) and the admin / OrderInfo showed 2 items — the bench
+  would have printed the wrong sizes. `orders/paid` now sums each design's line quantities by
+  `variant_title` (the checkout product's only option is Size) into `quantities` / `total_qty`, and keeps
+  only roster entries with a paid Name/Number/Title line (qty capped to what was paid; Shopify merges
+  identical lines). The designer's originals are copied ONCE into `designed_quantities` / `designed_roster`
+  (migration `20261208204555_add_designed_quantities_to_design_orders`; never overwritten on a re-delivery),
+  and the admin list row, the order detail and the bundle's OrderInfo.txt flag **"sizes changed in cart"**
+  with designed → paid. A design whose lines carry no usable size keeps its stored values (never
+  half-reconciled). Pure logic + tests: `app/lib/paidReconcile.ts`. #17534's row was corrected by hand
+  (approved): quantities XL:1, total_qty 1, designed S:1 + XL:1. **Rule:** `quantities` on a paid row =
+  what was PAID; `designed_quantities` = what was designed; a row paid before 2026-12-08 has no
+  `designed_*` and was never reconciled.
 - **Volume discount removed (2026-05-02)**: The order page UI used to apply 10/15/20% off at 6/12/24 shirts, but Shopify wasn't honoring it at checkout — the discount was UI-only math, never sent to Shopify. After Print Charges became real cart line items, the UI total would have undercharged customers visibly, so the discount feature was removed entirely from `app/order/page.tsx` and `app/components/DesignerCanvas.tsx`. **To reintroduce:** use Shopify automatic discounts (admin → Discounts → Automatic) keyed off cart quantity, not custom UI math. This avoids the UI/checkout pricing-mismatch bug.
 
 ### Documentation
