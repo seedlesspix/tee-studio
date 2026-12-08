@@ -121,7 +121,11 @@ Never put any of these values in the repo or in a chat. They live only in the da
 ### 3. The healthchecks.io check
 
 A new check of its own (not quote-builder's), period **1 day**, grace time **3 hours** (GitHub can
-start a scheduled run up to an hour late). Copy its ping URL, `https://hc-ping.com/…`. The job pings
+start a scheduled run up to an hour late). **Seen in practice (Dec 2026): GitHub started the 08:30 UTC run 9–12 hours
+late on several days** (Dec 4–8 runs began 17:00–20:40 UTC). Each late start trips the 3-hour grace, so you get a
+"down" email from healthchecks.io and an "up" email when the run finally succeeds — those pairs are lateness, not a
+backup problem. If they annoy, raise the grace time to ~16 hours; only a GitHub "All jobs have failed" email means a run
+actually failed. Copy its ping URL, `https://hc-ping.com/…`. The job pings
 `…/start` when it begins, the URL itself on success and `…/fail` on failure.
 
 ### 4. The manifest secret

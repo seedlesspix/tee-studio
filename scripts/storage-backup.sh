@@ -69,7 +69,15 @@ ping /start
 echo "== 0. which buckets Supabase has"
 # The S3 root lists the project's buckets. An empty list is treated as a failure, never as "nothing to do":
 # coverage must not silently shrink to zero because a listing call changed.
-mapfile -t BUCKETS < <(rclone lsjson "SUPA:" | jq -r '.[] | select(.IsDir) | .Name' | sort)
+# Three attempts, 30 s apart: a one-off blip at Supabase's S3 endpoint used to end the whole night in
+# under 10 seconds (2026-12-08 run) — a retry is cheaper than a failure email and a day-old backup.
+list_buckets() { rclone lsjson "SUPA:" --retries 3 --low-level-retries 20 | jq -r '.[] | select(.IsDir) | .Name' | sort; }
+BUCKET_LIST=""
+for attempt in 1 2 3; do
+  if BUCKET_LIST="$(list_buckets)"; then break; fi
+  echo "   bucket listing failed (attempt $attempt of 3)"; [ "$attempt" -lt 3 ] && sleep 30
+done
+mapfile -t BUCKETS < <(printf '%s\n' "$BUCKET_LIST" | grep -v '^$' || true)   # an empty answer must stay EMPTY (not one blank name) so the guard below fires
 if [ "${#BUCKETS[@]}" -eq 0 ]; then echo "Supabase returned no buckets — refusing to continue"; false; fi
 echo "buckets: ${BUCKETS[*]}"
 
@@ -86,7 +94,7 @@ if [ -n "$PURGE_DELETED_BEFORE" ]; then
 fi
 
 echo "== 0.6 can B2 take a write? (Backblaze keeps enforcing its storage cap for a while after a purge)"
-if ! echo "$TODAY" | rclone rcat "B2:$B2_BUCKET/manifest/.write-check" 2>"$WORK/write-check.txt"; then
+if ! echo "$TODAY" | rclone rcat "B2:$B2_BUCKET/manifest/.write-check" --retries 3 --low-level-retries 20 2>"$WORK/write-check.txt"; then
   echo "B2 refuses writes: $(grep -o 'storage cap exceeded[^(]*' "$WORK/write-check.txt" | head -1 || tail -1 "$WORK/write-check.txt")"
   echo "If that is the storage cap: Backblaze is still counting files that were just deleted. Wait 15–30 minutes and Run workflow again, or raise the cap on the Caps & Alerts page (usage will settle near 1.5 GB)."
   false
