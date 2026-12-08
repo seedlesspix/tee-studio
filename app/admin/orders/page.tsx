@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import type { Tables } from '@/types/database'
 import { useT } from '../../components/StringsProvider'
 import { displayStatusKey, cancelReasonLabel, fulfilledLabel, type TrackingInfo } from '../../lib/orderStatus'
+import { sameQuantities, sameRoster, formatSizes } from '../../lib/paidReconcile'
+import type { RosterEntry } from '../../lib/namesNumbers'
 import { orderZones, zoneLabel } from '../../lib/zones'
 
 // First zone (sleeve/hat) preview PNG on an order, or null — so the admin thumbnail + the Design-Files /
@@ -59,8 +61,11 @@ type ShippingLine = {
 
 type DecalUsed = { number: number; name: string }
 
-type Order = Omit<Tables<'design_orders'>, 'quantities' | 'uploaded_files' | 'shipping_address' | 'billing_address' | 'shipping_lines' | 'decals_used' | 'fulfillment_tracking'> & {
+type Order = Omit<Tables<'design_orders'>, 'quantities' | 'uploaded_files' | 'shipping_address' | 'billing_address' | 'shipping_lines' | 'decals_used' | 'fulfillment_tracking' | 'designed_quantities' | 'designed_roster' | 'roster'> & {
   fulfillment_tracking: TrackingInfo[] | null
+  designed_quantities: Record<string, number> | null
+  designed_roster: RosterEntry[] | null
+  roster: RosterEntry[] | null
   quantities: Record<string, number> | null
   uploaded_files: UploadedFile[] | null
   shipping_address: Address | null
@@ -157,6 +162,15 @@ const STATUS_LABELS: Record<string, string> = {
 const statusLabel = (key: string) => STATUS_LABELS[key] ?? key
 // The pill text for one order: a fully fulfilled row says what actually happened — "Picked up" for a
 // pickup order, "Shipped · <carrier>" for a shipped one (2026-12-07) — everything else is the plain label.
+// Paid sizes / roster differ from what the customer set in the designer (cart edited after Next Step;
+// the paid webhook reconciled the row and kept the original in designed_*). Null = no difference.
+const sizesChanged = (o: Order): { designed: string; paid: string } | null => {
+  const q = o.designed_quantities != null && !sameQuantities(o.designed_quantities, o.quantities)
+  const r = o.designed_roster != null && !sameRoster(o.designed_roster, o.roster)
+  if (!q && !r) return null
+  if (q) return { designed: formatSizes(o.designed_quantities, o.available_sizes), paid: formatSizes(o.quantities, o.available_sizes) }
+  return { designed: `${(o.designed_roster ?? []).length} roster entries`, paid: `${(o.roster ?? []).length} roster entries` }
+}
 const statusLabelFor = (o: Order) => {
   const key = displayStatusKey(o)
   return key === 'fulfilled' ? fulfilledLabel(fulfillmentOf(o)?.isPickup ?? false, o.fulfillment_tracking) : statusLabel(key)
@@ -443,6 +457,11 @@ export default function OrdersAdmin() {
                           </span>
                         ) : null
                       })()}
+                      {group.rows.some(r => sizesChanged(r)) && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase font-bold bg-amber-100 text-amber-800" title="Paid sizes differ from the designed sizes — see the order">
+                          sizes changed
+                        </span>
+                      )}
                       <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase ${STATUS_COLORS[displayStatusKey(first)] || 'bg-gray-200 text-gray-800'}`}>
                         {statusLabelFor(first)}
                       </span>
@@ -642,10 +661,19 @@ export default function OrdersAdmin() {
                       </div>
                     )}
 
+                    {/* Sizes changed in the cart after Next Step — the paid webhook reconciled this row */}
+                    {(() => { const ch = sizesChanged(row); return ch ? (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4" data-sizes-changed>
+                        <p className="text-xs font-mono text-amber-800 uppercase tracking-widest mb-1">⚠ Sizes changed in cart</p>
+                        <p className="text-sm text-amber-900">The customer changed the order in the Shopify cart after designing. <b>Print what was paid for</b> (shown below).</p>
+                        <p className="text-xs font-mono text-amber-900 mt-2">Designed: {ch.designed} → Paid: {ch.paid}</p>
+                      </div>
+                    ) : null })()}
+
                     {/* Sizes */}
                     {row.quantities && Object.values(row.quantities).some(v => v > 0) && (
                       <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-                        <p className="text-xs font-mono text-gray-600 uppercase tracking-widest mb-3">Sizes</p>
+                        <p className="text-xs font-mono text-gray-600 uppercase tracking-widest mb-3">Sizes (as paid)</p>
                         <div className="flex gap-3 flex-wrap">
                           {Object.entries(row.quantities).filter(([, qty]) => qty > 0).map(([size, qty]) => (
                             <div key={size} className="bg-white border border-gray-200 rounded-lg px-4 py-2 text-center min-w-[60px]">

@@ -22,6 +22,7 @@ import { generateLayoutSvgForSide } from '../../../lib/server/generateLayout'
 import { LAYOUT_FALLBACK_GREY } from '../../../lib/layoutBackground'
 import { collectNnCutPaths, nnEntryFilename } from '../../../lib/server/nnCutFiles'
 import { type RosterEntry, entryHasContent, rosterValue, rosterShirtCount } from '../../../lib/namesNumbers'
+import { sameQuantities, sameRoster, formatSizes } from '../../../lib/paidReconcile'
 import { orderZones, zoneLabel } from '../../../lib/zones'
 
 export const runtime = 'nodejs' // opentype.js + local-font fs read (see next.config trace-includes)
@@ -135,7 +136,7 @@ export async function GET(req: NextRequest) {
       'canvas_png_front', 'canvas_png_back', 'uploaded_files', 'shopify_order_number',
       'product_title', 'selected_color', 'selected_color_hex', 'print_method', 'sides_designed',
       'status', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address',
-      'shipping_lines', 'quantities', 'available_sizes', 'roster',
+      'shipping_lines', 'quantities', 'available_sizes', 'roster', 'designed_quantities', 'designed_roster',
       // BETA #30 + fix: desired_by/notes for the schedule section; decals_used was read by the
       // DESIGNS USED section but never selected (so it silently never rendered) — now included.
       'desired_by', 'notes', 'decals_used',
@@ -324,6 +325,15 @@ export async function GET(req: NextRequest) {
   const paid = o.status === 'completed'
   const notYet = paid ? '—' : '— (captured when the order is paid)'
   const qty = formatQuantities(o.quantities, o.available_sizes)
+  // The customer changed sizes / roster lines in the Shopify cart after designing; the paid webhook
+  // reconciled the row to what was PAID and kept the original in designed_* (2026-12-08, #17534).
+  const sizesChangedNote = (() => {
+    const q = o.designed_quantities != null && !sameQuantities(o.designed_quantities as Record<string, number>, o.quantities as Record<string, number>)
+    const r = o.designed_roster != null && !sameRoster(o.designed_roster as unknown as RosterEntry[], o.roster as unknown as RosterEntry[])
+    if (!q && !r) return ''
+    const was = q ? formatSizes(o.designed_quantities as Record<string, number>, o.available_sizes as string[] | null) : `${(o.designed_roster as unknown[]).length} roster entries`
+    return `  ⚠ CHANGED IN CART after designing — print what was PAID (below). Designed: ${was}`
+  })()
   const addr = formatAddress(o.shipping_address)
   const shipTitle = Array.isArray(o.shipping_lines)
     ? (o.shipping_lines as Array<Record<string, unknown>>).map(l => l?.title).filter(Boolean).join(', ')
@@ -371,7 +381,8 @@ export async function GET(req: NextRequest) {
     `  Print:   ${printLabel}`,
     `  Sides:   ${val(o.sides_designed)}`,
     ``,
-    `SIZES / QUANTITIES`,
+    `SIZES / QUANTITIES${sizesChangedNote ? '  (AS PAID — see warning)' : ''}`,
+    ...(sizesChangedNote ? [sizesChangedNote] : []),
     ...qty.lines,
     `  Total: ${qty.total}`,
     ``,

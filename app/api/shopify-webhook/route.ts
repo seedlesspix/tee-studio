@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fulfillmentStatusFor, trackingFromFulfillments } from '../../lib/orderStatus'
+import { linesForDesign, paidQuantitiesBySize, sumQuantities, sameQuantities, reconcileRoster, sameRoster } from '../../lib/paidReconcile'
+import type { RosterEntry } from '../../lib/namesNumbers'
 import { createClient } from '@supabase/supabase-js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
@@ -243,11 +245,56 @@ export async function POST(request: NextRequest) {
     paidByDesign.set(did, (paidByDesign.get(did) || 0) + Math.max(0, net))
   }
 
+  // Reconcile SIZES (and the N&N roster) with what was actually paid for (2026-12-08, #17534: the
+  // customer removed one size line in the Shopify cart after Next Step; the row kept both sizes and the
+  // bench would have printed two shirts for a one-shirt price). The checkout product's only option is
+  // Size, so each line's variant_title is the size; roster entries are matched to their Name/Number/Title
+  // lines. The designer's original is kept ONCE in designed_quantities / designed_roster (never
+  // overwritten on a re-delivery) so the admin can flag "sizes changed in cart". Pure logic + tests in
+  // app/lib/paidReconcile.ts. A design whose lines carry no usable size keeps its stored values.
+  const { data: currentRows, error: currentErr } = await supabase
+    .from('design_orders')
+    .select('id, quantities, roster, designed_quantities, designed_roster')
+    .in('id', designOrderIds)
+  if (currentErr) {
+    console.error('Webhook: orders/paid pre-read failed:', currentErr)
+    return NextResponse.json({ error: 'Lookup failed' }, { status: 500 })
+  }
+  const currentById = new Map((currentRows ?? []).map((r) => [r.id, r]))
+
   // One update per design row. Any failure → 500 so Shopify retries the
   // delivery; completed rows are naturally idempotent (same values re-set).
   const failures: string[] = []
   for (const designOrderId of designOrderIds) {
     const paid = paidByDesign.get(designOrderId)
+    const cur = currentById.get(designOrderId)
+    const sizePatch: Record<string, unknown> = {}
+    if (cur) {
+      const lines = linesForDesign(line_items, designOrderId)
+      const storedQ = (cur.quantities ?? null) as Record<string, number> | null
+      const designedQ = (cur.designed_quantities ?? storedQ) as Record<string, number> | null
+      const paidQ = paidQuantitiesBySize(lines)
+      if (paidQ) {
+        sizePatch.quantities = paidQ
+        sizePatch.total_qty = sumQuantities(paidQ)
+        if (cur.designed_quantities == null) sizePatch.designed_quantities = storedQ
+        if (!sameQuantities(designedQ, paidQ)) {
+          console.warn(`Webhook: design ${designOrderId} paid sizes differ from designed — designed ${JSON.stringify(designedQ)} → paid ${JSON.stringify(paidQ)}`)
+        }
+      } else if (lines.length) {
+        console.warn(`Webhook: design ${designOrderId} has ${lines.length} paid line(s) without a usable size — quantities left as designed`)
+      }
+      const storedRoster = Array.isArray(cur.roster) ? (cur.roster as unknown as RosterEntry[]) : null
+      const paidRoster = reconcileRoster(storedRoster, lines)
+      if (paidRoster) {
+        sizePatch.roster = paidRoster
+        if (cur.designed_roster == null) sizePatch.designed_roster = storedRoster
+        const designedRoster = (Array.isArray(cur.designed_roster) ? (cur.designed_roster as unknown as RosterEntry[]) : storedRoster)
+        if (!sameRoster(designedRoster, paidRoster)) {
+          console.warn(`Webhook: design ${designOrderId} paid roster differs from designed — ${designedRoster?.length ?? 0} → ${paidRoster.length} entries`)
+        }
+      }
+    }
     const { error } = await supabase
       .from('design_orders')
       .update({
@@ -261,6 +308,7 @@ export async function POST(request: NextRequest) {
         shipping_lines: shipping_lines ?? null,
         ...(paid != null && Number.isFinite(paid) ? { total_price: Number(paid.toFixed(2)) } : {}),
         status: 'completed',
+        ...sizePatch,
       })
       .eq('id', designOrderId)
 

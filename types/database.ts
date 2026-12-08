@@ -211,6 +211,8 @@ export type Database = {
           customer_phone: string | null
           decals_used: Json | null
           design_acknowledged_at: string | null
+          designed_quantities: Json | null
+          designed_roster: Json | null
           desired_by: string | null
           fulfilled_at: string | null
           fulfillment_status: string | null
@@ -264,6 +266,8 @@ export type Database = {
           customer_phone?: string | null
           decals_used?: Json | null
           design_acknowledged_at?: string | null
+          designed_quantities?: Json | null
+          designed_roster?: Json | null
           desired_by?: string | null
           fulfilled_at?: string | null
           fulfillment_status?: string | null
@@ -317,6 +321,8 @@ export type Database = {
           customer_phone?: string | null
           decals_used?: Json | null
           design_acknowledged_at?: string | null
+          designed_quantities?: Json | null
+          designed_roster?: Json | null
           desired_by?: string | null
           fulfilled_at?: string | null
           fulfillment_status?: string | null
