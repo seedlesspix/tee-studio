@@ -39,6 +39,54 @@ const closeSubpaths = (d: string): string =>
 // hole subpaths (letter counters) with the SAME winding as their outer contour, which nonzero fills in
 // solid (opentype vector paths already wind holes opposite, so they don't need this). paper's reorient()
 // makes nested subpaths wind opposite so nonzero renders the holes correctly AND they survive crop/union.
+// A layer's path data must be finite before paper sees it: a "NaN" token parses as an ARC command ("a")
+// and paper throws deep inside arcTo (order #17540, 2026-12-10). Nothing valid can be recovered from
+// non-finite geometry, so this is a loud, typed failure the caller lists as COULD NOT GENERATE.
+export class CutGeometryError extends Error {}
+const assertFinite = (d: string, what: string) => {
+  if (/NaN|Infinity/.test(d)) throw new CutGeometryError(`${what}: path data is not finite`)
+}
+
+export type AssembleOpts = {
+  dpi?: number
+  mirror?: boolean
+  // Called once per layer that had to FALL BACK (paper could not parse or merge it). The fallback emits the
+  // layer's raw outlines un-merged and un-cropped (mirrored by a transform attribute, not baked), so the
+  // bundle still downloads; the note goes into OrderInfo.txt so the bench knows to Unite in Illustrator.
+  onNote?: (note: string) => void
+}
+
+// Build one layer's path data with paper (merge overlaps / crop / mirror) or, if paper throws on it, fall
+// back to the raw outlines. Returns the <path>/<g> inner markup for the layer or '' when empty.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function layerMarkup(scope: any, box: any, d: string, fill: string, label: string, reorient: boolean, viewW: number, viewH: number, opts: AssembleOpts): string {
+  const closed = closeSubpaths(d)
+  assertFinite(closed, label)
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const combined: any = scope.PathItem.create(closed)
+    if (reorient && typeof combined.reorient === 'function') combined.reorient()
+    const selfCrosses = (combined.getCrossings ? combined.getCrossings() : combined.getIntersections()).length > 0
+    const insideBox = box.bounds.contains(combined.bounds)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let region: any = combined
+    if (selfCrosses) { const empty = new scope.Path(); region = region.unite(empty); empty.remove() } // merge overlaps (holes preserved via winding)
+    if (!insideBox) region = region.intersect(box)      // crop = mathematical print-box mask (only when it overflows)
+    if (opts.mirror) region.scale(-1, 1, new scope.Point(viewW / 2, viewH / 2)) // flip for HTV
+    const out = region.pathData || ''
+    if (region !== combined) combined.remove()
+    region.remove()
+    return out ? `    <path fill="${fill}" fill-rule="nonzero" d="${out}"/>` : ''
+  } catch (e) {
+    // paper could not handle this geometry. Ship the RAW outlines (what opentype / the tracer produced)
+    // rather than nothing: un-merged (overlaps keep their internal edges), un-cropped, mirrored via a
+    // transform attribute. The bench finishes with Pathfinder → Unite; the note says so.
+    opts.onNote?.(`${label}: shapes could not be merged automatically (${(e as Error).message.replace(/\s+/g, ' ').slice(0, 120)}) — this layer holds the raw un-merged outlines; in Illustrator select the layer and run Pathfinder → Unite${opts.mirror ? ' (the mirrored copy flips this layer with a transform; Object → Expand Appearance if the cutter needs baked coordinates)' : ''}.`)
+    const tf = opts.mirror ? ` transform="matrix(-1 0 0 1 ${viewW} 0)"` : ''
+    return `    <path fill="${fill}" fill-rule="nonzero"${tf} d="${closed}"/>`
+  }
+}
+
 export type NamedCutLayer = { name: string; fill: string; d: string; reorient?: boolean }
 // A raster PRINT layer (print-and-cut): the artwork embedded as an <image> so the layered SVG doubles as a
 // self-contained print-and-cut — print this, cut the Contour. `matrix` places [0..w]×[0..h] natural px into
@@ -52,7 +100,7 @@ const matMul = (m1: Mat6, m2: Mat6): Mat6 => [
 ]
 
 export function assembleLayeredCutSvg(
-  layers: NamedCutLayer[], phys: PhysBox, opts: { dpi?: number; mirror?: boolean } = {}, imageLayers: ImageLayer[] = [],
+  layers: NamedCutLayer[], phys: PhysBox, opts: AssembleOpts = {}, imageLayers: ImageLayer[] = [],
 ): string {
   const dpi = opts.dpi ?? 300
   const viewW = Math.round(phys.width_in * dpi), viewH = Math.round(phys.height_in * dpi)
@@ -64,26 +112,9 @@ export function assembleLayeredCutSvg(
     let i = 0
     for (const layer of layers) {
       if (!layer.d) { i++; continue }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const combined: any = scope.PathItem.create(closeSubpaths(layer.d))
       // Fix potrace's same-winding holes BEFORE any boolean/output (see NamedCutLayer.reorient).
-      if (layer.reorient && typeof combined.reorient === 'function') combined.reorient()
-      const selfCrosses = (combined.getCrossings ? combined.getCrossings() : combined.getIntersections()).length > 0
-      const insideBox = box.bounds.contains(combined.bounds)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let region: any = combined
-      if (selfCrosses) { const empty = new scope.Path(); region = region.unite(empty); empty.remove() }
-      if (!insideBox) region = region.intersect(box)
-      if (opts.mirror) region.scale(-1, 1, new scope.Point(viewW / 2, viewH / 2))
-      const d = region.pathData || ''
-      if (region !== combined) combined.remove()
-      region.remove()
-      if (d) {
-        out.push(
-          `  <g id="${idSafe(layer.name)}" data-name="${esc(layer.name)}">\n` +
-          `    <path fill="${layer.fill}" fill-rule="nonzero" d="${d}"/>\n  </g>`,
-        )
-      }
+      const inner = layerMarkup(scope, box, layer.d, layer.fill, `layer "${layer.name}"`, !!layer.reorient, viewW, viewH, opts)
+      if (inner) out.push(`  <g id="${idSafe(layer.name)}" data-name="${esc(layer.name)}">\n${inner}\n  </g>`)
       i++
     }
     box.remove()
@@ -107,7 +138,7 @@ ${[...imgOut, ...out].join('\n')}
 }
 
 export function assembleCutSvgUnioned(
-  paths: CutPath[], phys: PhysBox, opts: { dpi?: number; mirror?: boolean } = {},
+  paths: CutPath[], phys: PhysBox, opts: AssembleOpts = {},
 ): string {
   const dpi = opts.dpi ?? 300
   const viewW = Math.round(phys.width_in * dpi), viewH = Math.round(phys.height_in * dpi)
@@ -122,26 +153,11 @@ export function assembleCutSvgUnioned(
     const layers: string[] = []
     let i = 0
     for (const [fill, ds] of byColor) {
-      // `any`: paper's TS types require getCrossings(arg) but the runtime supports the no-arg
-      // SELF-crossings form, and unite/intersect return the PathItem base (not the Path|CompoundPath
-      // that create() is typed as), which trips reassignment. The runtime is verified.
-      const combined: any = scope.PathItem.create(ds.join(' '))
-      // Gate the lossy boolean ops on real geometry (see the fidelity note above).
-      const selfCrosses = (combined.getCrossings ? combined.getCrossings() : combined.getIntersections()).length > 0
-      const insideBox = box.bounds.contains(combined.bounds)
-      let region: any = combined
-      if (selfCrosses) { const empty = new scope.Path(); region = region.unite(empty); empty.remove() } // merge overlaps (holes preserved via winding)
-      if (!insideBox) region = region.intersect(box)      // crop = mathematical print-box mask (only when it overflows)
-      if (opts.mirror) region.scale(-1, 1, new scope.Point(viewW / 2, viewH / 2)) // flip for HTV
-      const d = region.pathData || ''
-      if (region !== combined) combined.remove()
-      region.remove()
-      if (d) {
-        layers.push(
-          `  <g id="Layer_${i}_${idSafe(fill)}" data-name="${esc(fill)}">\n` +
-          `    <path fill="${fill}" fill-rule="nonzero" d="${d}"/>\n  </g>`,
-        )
-      }
+      // `any` inside layerMarkup: paper's TS types require getCrossings(arg) but the runtime supports the
+      // no-arg SELF-crossings form, and unite/intersect return the PathItem base, which trips reassignment.
+      // The lossy boolean ops are gated on real geometry there (see the fidelity note above).
+      const inner = layerMarkup(scope, box, ds.join(' '), fill, `color ${fill}`, false, viewW, viewH, opts)
+      if (inner) layers.push(`  <g id="Layer_${i}_${idSafe(fill)}" data-name="${esc(fill)}">\n${inner}\n  </g>`)
       i++
     }
     box.remove()

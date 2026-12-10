@@ -166,11 +166,17 @@ export async function GET(req: NextRequest) {
   const nnActive = roster.length > 0
 
   // Emit one CutPathsResult as normal + mirrored SVG into the given folders, logging the outcome.
+  // A layer paper could not merge ships as raw un-merged outlines; the assembler reports it here so the
+  // bench reads the instruction (Pathfinder → Unite) next to the file name in OrderInfo.txt (#17540).
+  const fallbackNotes: string[] = []
+  const onNote = (n: string) => fallbackNotes.push(n)
+  const flushNotes = () => { for (const n of fallbackNotes.splice(0)) cutLines.push(`    ⚠ ${n}`) }
   const emitCut = (res: Awaited<ReturnType<typeof collectCutPaths>>, name: string, normalFolder: JSZip, mirrorFolder: JSZip, label: string) => {
     if (res.ok) {
-      normalFolder.file(name, assembleCutSvgUnioned(res.paths, res.phys, { mirror: false }))
-      mirrorFolder.file(name, assembleCutSvgUnioned(res.paths, res.phys, { mirror: true }))
-      cutLines.push(`  ✓ ${label}  (normal + mirrored)`)
+      normalFolder.file(name, assembleCutSvgUnioned(res.paths, res.phys, { mirror: false, onNote }))
+      mirrorFolder.file(name, assembleCutSvgUnioned(res.paths, res.phys, { mirror: true, onNote }))
+      cutLines.push(`  ✓ ${label}  (normal + mirrored${fallbackNotes.length ? ' — see note' : ''})`)
+      flushNotes()
       if (res.warning) cutLines.push(`    ⚠ ${res.warning}`) // template-anisotropy guard
     } else if (res.reason === 'outline-failed' || res.reason === 'bad-json') {
       cutLines.push(`  ⚠ COULD NOT GENERATE ${label}: ${res.message}${res.fonts ? ` [${res.fonts.join('; ')}]` : ''}`)
@@ -198,6 +204,10 @@ export async function GET(req: NextRequest) {
   for (const z of bundleZones) {
     const canvasJson = z.canvasJson
     const snap = z.snap
+    // One zone's cut generation must never take the whole bundle down (order #17540 500'd on a path-data
+    // bug deep in the cut engine). Anything that still escapes the engine's own guards is listed as
+    // COULD NOT GENERATE for THIS zone; previews, layout sheets and the other zones still ship.
+    try {
 
     // Names & Numbers: split this zone into a SHARED base (logo/common art, cut once) + one file per
     // roster entry (the substituted placeholders). Only the zone(s) carrying placeholders take this
@@ -232,9 +242,10 @@ export async function GET(req: NextRequest) {
           const allLayers = [...(c.ok ? vectorCutLayers(c.paths) : []), ...rc.layers]
           // Print layer (embedded art) only in the NORMAL file — print-and-cut prints face-up; the mirrored
           // copy is for heat-transfer VINYL (flipped), which doesn't print, so it stays image-free + lean.
-          cutFolder.file(fn, assembleLayeredCutSvg(allLayers, phys, { mirror: false }, rc.imageLayers))
-          cutMirrorFolder.file(fn, assembleLayeredCutSvg(allLayers, phys, { mirror: true }))
-          cutLines.push(`  ✓ ${fn}  (layered — normal + mirrored)`)
+          cutFolder.file(fn, assembleLayeredCutSvg(allLayers, phys, { mirror: false, onNote }, rc.imageLayers))
+          cutMirrorFolder.file(fn, assembleLayeredCutSvg(allLayers, phys, { mirror: true, onNote }))
+          cutLines.push(`  ✓ ${fn}  (layered — normal + mirrored${fallbackNotes.length ? ' — see note' : ''})`)
+          flushNotes()
           for (const n of rc.notes) cutLines.push(`    · ${n}`)
           if (c.ok && c.warning) cutLines.push(`    ⚠ ${c.warning}`)
         }
@@ -242,6 +253,14 @@ export async function GET(req: NextRequest) {
         emitCut(c, fn, cutFolder, cutMirrorFolder, fn)
         for (const n of rc.notes) cutLines.push(`    · ${n}`) // surface why a placed image wasn't cut
       }
+    }
+    } catch (e) {
+      const msg = (e as Error)?.message || String(e)
+      console.error(`[production-bundle] cut generation failed for ${orderNo} ${z.key}:`, e)
+      const fn = `${orderNo}-${z.key}.svg`
+      cutFolder.remove(fn); cutMirrorFolder.remove(fn) // never leave a half-written pair behind
+      cutLines.push(`  ⚠ COULD NOT GENERATE ${fn}: unexpected error in the cut engine — ${msg.replace(/\s+/g, ' ').slice(0, 200)}. The preview + layout sheet are still in this bundle; outline this side by hand or report the order number.`)
+      fallbackNotes.length = 0
     }
   }
 

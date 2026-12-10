@@ -59,12 +59,34 @@ function transformCmds(cmds: Cmd[], [a, b, c, d, e, f]: number[]): Cmd[] {
     return o
   })
 }
-function cmdsToD(cmds: Cmd[], dp: number): string {
-  const p = new opentype.Path()
-  ;(p as unknown as { commands: Cmd[] }).commands = cmds
-  return (p as unknown as { toPathData: (o: unknown) => string })
-    .toPathData({ decimalPlaces: dp, flipY: false })
+// 🚨 opentype.js 2.0's toPathData rounds each coordinate with string arithmetic
+// (`Math.round(decimalPart + "e+" + places)`): when a coordinate's fractional part is below 1e-6,
+// JavaScript prints it in exponent form ("1e-7e+2") and the result is NaN — "Q1253.31 NaN …". paper
+// then reads the "a" of "NaN" as an ARC command and throws `Cannot read properties of null (reading
+// 'getDirectedAngle')`, which 500'd the whole production bundle for order #17540 (2026-12-10). It is
+// POSITION-dependent (any font, any glyph: a point that lands within a millionth of a whole unit), so
+// round every coordinate ourselves first — a plain toFixed never produces exponent form for these
+// magnitudes — and refuse to emit path data that is not finite (loud failure, never a corrupt file).
+export class CutGeometryError extends Error {}
+const roundCoord = (v: number, dp: number): number => {
+  if (!Number.isFinite(v)) throw new CutGeometryError(`non-finite coordinate in outline (${v})`)
+  const r = Number(v.toFixed(dp))
+  return r === 0 ? 0 : r // normalise -0
 }
+export function safePathData(cmds: Cmd[], dp: number): string {
+  const rounded = cmds.map(c => {
+    const o: Cmd = { type: c.type }
+    for (const k of ['x', 'y', 'x1', 'y1', 'x2', 'y2'] as const) if (c[k] != null) o[k] = roundCoord(c[k]!, dp)
+    return o
+  })
+  const p = new opentype.Path()
+  ;(p as unknown as { commands: Cmd[] }).commands = rounded
+  const d = (p as unknown as { toPathData: (o: unknown) => string })
+    .toPathData({ decimalPlaces: dp, flipY: false })
+  if (/NaN|Infinity/.test(d)) throw new CutGeometryError('path data came back non-finite')
+  return d
+}
+const cmdsToD = safePathData
 // θ° clockwise about (cx,cy) in y-DOWN space -> 2x3 affine
 function rotateAbout(deg: number, cx: number, cy: number): number[] {
   const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r)

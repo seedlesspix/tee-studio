@@ -804,6 +804,27 @@ trusting a read, ask "what does this surface refuse to show me?"
   tracking numbers link out. **Delete guard (same day):** a draft that backs a `saved_designs` row is
   HARD-BLOCKED from admin delete (the FK cascades — the customer's My Designs entry would vanish). Backfill
   checked on ship day: both paid design orders were still unfulfilled in Shopify, nothing to write.
+  **Production bundle 500 on order #17540 (2026-12-10) — opentype.js 2.0 writes "NaN" into path data.** A
+  single straight IText ("Bedtime", Montserrat 45 px, white, Tri-Blend Navy front) crashed the bundle with
+  `TypeError: Cannot read properties of null (reading 'getDirectedAngle')`. NOT the font (Montserrat is a
+  registered Google font; `baseFamily` strips ", sans-serif" fine) and NOT the glyph geometry (all 7 glyphs
+  finite). opentype 2.0's `toPathData` rounds with STRING arithmetic (`Math.round(decimalPart + "e+" + places)`),
+  so a coordinate whose fractional part prints in exponent form (`1650.0000001` → `"1e-7"`) becomes `NaN`;
+  paper's parser then reads the "a" in "NaN" as an ARC command and throws inside `arcTo`. Position-dependent
+  (any font, any text — ~2e-6 of coordinates land within 1e-6 of a whole number), not Montserrat-specific; a
+  21-font sweep at the same placement all pass through the fixed engine. **Fixes:** (1) `safePathData`
+  (`cutFileEngine.ts`) rounds every coordinate with `toFixed` BEFORE opentype serialises and throws
+  `CutGeometryError` on non-finite input or output (caught by `outlineVectorObject` → COULD NOT GENERATE);
+  (2) `cutBoolean.ts` builds each layer in `layerMarkup` — paper failing on ONE layer no longer throws: the
+  layer ships its RAW closed outlines un-merged / un-cropped (mirrored by a `transform` attribute) and
+  `opts.onNote` reports "shapes could not be merged automatically … Pathfinder → Unite", which the bundle
+  route writes under the file's ✓ line in OrderInfo.txt (the ✓ reads "— see note"); path data carrying
+  NaN/Infinity is still a loud `CutGeometryError` (nothing valid to fall back to); (3) the bundle route wraps
+  each ZONE's cut generation in try/catch → `⚠ COULD NOT GENERATE <file>: unexpected error in the cut engine`
+  (both half-written files removed) so no exception 500s the whole bundle again. Tests:
+  `tests/cut-geometry-safety.test.ts` (the truncated-arc string `M100 100 L200 100 a 300 300 Z` reproduces
+  paper's exact production error with finite numbers). **Triage rule:** a bundle 500 with `getDirectedAngle`
+  / `arcTo` in the stack = a non-numeric token in path data, not a font problem.
   **Paid webhook reconciles SIZES + ROSTER with the paid lines (2026-12-08, order #17534).** The customer
   designed S:1 + XL:1, removed the S line in the Shopify cart after Next Step and paid $36 for 1 XL; the row
   kept both sizes (only `total_price` was reconciled) and the admin / OrderInfo showed 2 items — the bench
